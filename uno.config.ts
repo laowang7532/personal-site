@@ -48,7 +48,6 @@ const dark = {
   'shadow-sheet-soft': 'rgba(0,0,0,.55)',
   'shadow-sticker': 'rgba(0,0,0,.45)',
   'shadow-rabbit': 'rgba(0,0,0,.5)',
-  'index-stroke': 'rgba(242,239,233,.16)',
   'grain-opacity': '0.045',
   'grain-blend': 'normal',
 }
@@ -79,7 +78,6 @@ const light: typeof dark = {
   'shadow-sheet-soft': 'rgba(31,28,23,.14)',
   'shadow-sticker': 'rgba(31,28,23,.22)',
   'shadow-rabbit': 'rgba(31,28,23,.25)',
-  'index-stroke': 'rgba(31,28,23,.22)',
   'grain-opacity': '0.1',
   'grain-blend': 'multiply',
 }

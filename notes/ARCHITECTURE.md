@@ -103,10 +103,11 @@ Markdown 解析发生在构建期，markdown-it 不进入客户端 bundle；首�
 | 首次彩蛋 / 翻页 | 首页首次进入 | `usePageLoader` + `PosterScene`：随机海报卡片 → 小王同学 → 首页；会话内只播放一次                           |
 | 首页书页翻动    | 首页         | `useDeck` + `.deck-page`：五页叠放，绕左缘 `rotateY(-112deg)`；前进时当前页翻出，后退时上一页翻回盖住当前页 |
 | 渐变纹络        | 首页         | `useVeins` + canvas，曲线算法与 v1 一致；reduced-motion 画静态帧                                            |
-| 自定义光标      | 首页桌面端   | `CursorDot.vue` + `useCursor`；触屏与 reduced-motion 不启用；小圆按钮上不放大                               |
+| 自定义光标      | 首页桌面端   | `CursorDot.vue`；橙色小点，悬停标题 / 链接 / 按钮时放大成实心反色圆；触屏不启用；小圆按钮上不放大           |
+| 封面地球        | 首页封面右侧 | `GlobeCanvas`：WebGL1 着色器 + 2048 Blue Marble 贴图；可拖动、1×–6× 自由缩放、分级国名 / 省界省名 / 城市名、旅行飞行线、IP 定位高亮；弱机自动切 Canvas 2D 线框；<1024px 隐藏 |
 | 可拖拽贴纸      | 首页         | `useStickers`，5 枚小贴纸 + 3 张随机兔子（刷新 / 开关重抽，9 选 3 不重复）                                  |
-| 贴纸大图预览    | 首页贴纸     | 兔子右上角放大镜按钮；悬停 / 聚焦弹出发光卡，指针 3D 起伏，翻面看绘制日期                                   |
-| 贴纸开关        | 首页左上角   | W/H 右侧的 autumn 兔子卡片；`StickerLayer` 内部状态，`localStorage` 记忆；关闭时收贴纸并关预览              |
+| 贴纸大图预览    | 首页贴纸     | 兔子右上角放大镜按钮；悬停 / 聚焦弹出发光卡，指针 3D 起伏，翻面看日期与逐字写出的小记                       |
+| 贴纸开关        | 首页顶栏     | W/H 左侧的 autumn 兔子卡片；状态在 `useStickers`，`localStorage` 记忆；关闭时收贴纸并关预览                 |
 | 翻页导轨        | 首页右侧     | `DeckRail`：竖排「翻页」，当前页橙色长线；点击跳到对应页                                                    |
 | 顶栏导航        | 首页顶栏     | 封面隐藏，翻到内页后淡入并高亮当前页；保留 logo、贴纸开关与时钟                                             |
 | 首屏跑马灯      | 首页首屏底部 | 6 组重复内容 + 1/6 位移，无缝循环；标签与组数见 `MarqueeBand.vue`                                           |
@@ -144,9 +145,12 @@ Markdown 解析发生在构建期，markdown-it 不进入客户端 bundle；首�
 原画纸色并做圆角裁切；每次刷新和每次开关从池中不重复随机抽 3 张，不再有跟随鼠标的
 兔子。每张兔子右上角有放大镜按钮，悬停 / 聚焦弹出发光预览卡：深色卡面随指针做左右 /
 上下的 3D 起伏，背后是缓慢旋转的橙色光晕；点「翻面」或图片翻到背面，显示这张图的绘制
-日期（`rabbitPool[].date`，未填时显示「日期待补充」）。触屏点击打开、点遮罩或按 Esc
-关闭；预览打开期间捕获左右方向键，避免误翻后面的页面。所有兔子都是内嵌 WebP 的 SVG
-封装，不是矢量描摹。
+日期（`rabbitPool[].date`，未填时显示「日期待补充」）和一段随手记
+（`rabbitPool[].desc`）。小记逐字写出，标点后停一拍、字间带轻微随机间隔；透明占位的
+全量文字撑住高度，打字层绝对定位叠在上面，逐字显示时卡片不跳。预览卡在浅色主题下仍是
+深色卡面，卡内文字固定使用深色主题的浅色令牌。触屏点击打开、点遮罩或按 Esc 关闭；
+预览打开期间捕获左右方向键，避免误翻后面的页面。所有兔子都是内嵌 WebP 的 SVG 封装，
+不是矢量描摹。
 
 加载彩蛋由 `PosterScene.vue` 渲染随机电影海报卡片：背景是同一张海报的高斯模糊环境光，
 卡片带入场、轻浮动、扫光和底部进度线。`PageLoader.vue` 在新会话从
@@ -154,7 +158,75 @@ Markdown 解析发生在构建期，markdown-it 不进入客户端 bundle；首�
 卡片宽度取 `min(78vw, 46vh, 420px)`，手机与桌面都保持海报完整比例，不裁切文字。
 海报素材由站点作者提供，版权归原片方。
 
-### 6.3 内容工作台
+### 6.3 封面地球
+
+`GlobeCanvas.vue` 渲染封面右侧的写实地球：WebGL1 全屏三角形 + 片元着色器在单位球上
+做光线求交，不引入 three.js 或任何三维库。
+
+- **贴图**：NASA Blue Marble 风格的等距圆柱地球图（three.js 示例中的
+  `earth_atmos_2048.jpg`，public domain），压成 2048×1024 WebP
+  （`src/assets/earth/earth.webp`，约 171 KB）。挂载后延迟 600–1500ms、且视口 ≥1024px
+  才按需加载，并用约 0.5s 从深蓝占位色淡入。纹理使用 `LINEAR` 过滤、不生成 mipmap：
+  球面 uv 在 ±180° 接缝处导数不连续，mipmap 会自动选到最高层，在太平洋上留下一条
+  平均色的接缝亮线；2048 贴图直接线性过滤在 1×–6× 下都够用。
+- **球面**：经纬映射、yaw / pitch 旋转、昼夜漫反射、海面高光、大气边缘与球外辉光都在
+  片元着色器里完成；token 有 `uYaw` / `uPitch` / `uPulse` / `uMarker` / `uMarkerScale` /
+  `uMapReady`，没有每帧上传的顶点或纹理数据。`uMarkerScale = 1 / 舞台缩放`，让高亮核心
+  和呼吸环在放大后保持同样的屏幕尺寸，不会变成一个大光环。
+- **屏幕空间矢量层**：`src/utils/globeOverlay.ts` 画在一张铺满 `100vw × 100vh` 的
+  Canvas 2D 上，用舞台当前的 `getBoundingClientRect()` 求球心与半径，所有经纬点
+  实时旋转、投影，背面按 `z > 0.02` 剔除。画布按 DPR 放大（上限 4096×4096），
+  线宽 / 字号乘 DPR、不乘舞台缩放，所以任何缩放下文字和线条都保持 CSS 像素的锐度；
+  投影坐标也要从 CSS px 换算到 backing px（`element.width / clientWidth`），否则视网膜屏
+  会画到左上角一半的位置。
+  - 世界国界：Natural Earth 110m，抽稀后 273 个环、约 6.1k 点（`world-borders.json`，75 KB）。
+  - 中国省界：DataV.GeoAtlas 省级边界，34 个省级区域、201 个环、约 6.2k 点
+    （`china-provinces.json`，81 KB）。
+  - 中国国界：`chinaBorder.ts` 中保留的全国边界（大陆、海南、台湾主岛、南海诸岛界线，
+    826 个点），橙色双描边压在最上层。
+  - 标注：`world-labels.json`（177 条，ISO 码运行时用 `Intl.DisplayNames('zh-CN')` 取短名，
+    台湾不重复画国名）、`china-provinces.json` 的省中心、`china-cities.json`
+    （354 座城市，`rank 0` 为省会 / 主要城市）。分级阈值：国名 1× 起、省界 1.35× 起、
+    省名 1.55× 起、省会 3.7× 起、其余城市 4.7× 起，国名在 2.9×–4.4× 之间淡出。
+    每个标签先按优先级排序（旅行点 > 省会 > 省名 > 普通城市 > 国名），再做屏幕矩形碰撞，
+    放不下的直接跳过；带深色描边保证压在陆地 / 海洋上都可读。
+- **旅行飞行线**：`src/content/travel.json` 保存家乡、常驻地与去过的城市。模块加载时把每段
+  路线预计算成球面大圆采样点（slerp），绘制时按 `1 + lift · sin(πt)` 在视图空间抬升，
+  投影成向外鼓起的弧线；宽而淡的光晕 + 流动虚线 + 一小段由暗到亮的彗星拖尾，彗星每 3.4s
+  循环一次，各路线用相位错开。旅行点用固定屏幕尺寸的橙色圆点和深色胶囊标签
+  （青岛 · 常驻 / 诸城 · 家乡 / 泰安 / 深圳 / 黄岛），碰撞优先级最高。
+  `prefers-reduced-motion` 下不跑彗星和虚线流动，只保留静态弧线与圆点。
+- **数据体积**：四份 geo JSON 与旅行线一起打进异步 `globeOverlay` chunk
+  （约 219 KB raw / 74 KB gzip），首屏不需要；`travel.json` 只有几百字节。
+- **交互**：指针按住拖动旋转（松手带惯性）。在地球上滚轮 / 触控板捏合 / 双指捏合时，
+  `@wheel` 处理器 `preventDefault + stopPropagation`，按 `exp(-deltaY · k)` 以光标或双指中点为
+  锚点缩放 1×–6×，并临时加 `is-zooming` 关掉 900ms 的 CSS 补间；滚动结束后 180ms 再把
+  `renderScale` 提到 `min(2.5, zoom)`（上限 2048）重分配缓冲。舞台状态由 `zoomLevel` +
+  `panX / panY` 描述，`clampPan()` 保证球体至少留十分之一在视口内。双击 / 按钮 / `Esc`
+  在全景与聚焦预设之间切换：预设把球体放到 `min(60vw, 90vh, 1040px)`（约 810px @1440×900）
+  并垂直居中，镜头用同长的 ease-out-cubic 补间飞到高亮位置；hero 文案淡到 25%、跑马灯 30%、
+  贴纸 12%。`useDeck` 的 wheel 监听在 document 上，地球内的事件被 `stopPropagation` 截住，
+  所以在地球上滚轮不会翻页；在地球外仍然正常翻页。`touch-action: none` 与手势排除表保证
+  横滑不会翻页；离开封面页自动退出聚焦。
+- **高亮**：默认北京；页面空闲后向 `get.geojs.io` 请求一次 IP 粗略定位
+  （`credentials: omit`、`referrerPolicy: no-referrer`，4s 超时，尊重 DNT / GPC，
+  <1024px 或离线时跳过），失败保持北京。标记是橙色实心点 + 呼吸扩散环，说明文字显示
+  「你在这里 · 国家」，按钮同步变成「放大到我这里」。
+- **性能与兜底**：30fps（拖动 / 缩放 / 聚焦动画时 60fps）、画布 DPR 上限 2；只有「封面页激活 +
+  画布在视口内 + 标签页前台 + 渲染器可用」时才启动 `requestAnimationFrame`，任一条件不满足
+  立即停帧；`prefers-reduced-motion` 下只画静态帧（缩放直接到位），拖动、滚轮和定位仍可用；
+  上下文丢失 2.5s 未恢复时自动降级。WebGL 创建失败、`WEBGL_debug_renderer_info` 报告
+  SwiftShader / llvmpipe、`hardwareConcurrency` / `deviceMemory` ≤ 2，或空闲时用
+  `gl.finish()` 实测帧耗时中位数 > 16ms（4 帧取中位数，等 4.4s 加载彩蛋结束后再测），
+  都会动态 `import()` `src/utils/liteGlobe.ts`（Canvas 2D 经纬线框 + 光晕 + 同款标记，
+  gzip 约 1.2 KB，不进入首屏包），交互、矢量层与缩放逻辑完全复用；线框版的经纬线和标记
+  也按 `1 / zoom` 保持屏幕尺寸。`?globe=lite` / `?globe=webgl` 可强制指定，便于对比与排查。
+  两者都不可用时显示 CSS 球体。
+- **布局**：绝对定位在封面右侧并垂直居中，`width: clamp(320px, min(40vw, 65vh), 560px)`；
+  不参与 hero 文本的宽度计算，所以放大 / 左移不会挤动标题。≤1023px 隐藏，移动端不加载贴图；
+  聚焦状态下窗口缩到 <1024px 会自动退出聚焦。
+
+### 6.4 内容工作台
 
 `vite/studio.ts` 是一个 `apply: 'serve'` 的 Vite 插件：在 dev server 上挂
 `/studio` 页面与 `/__studio/api/*` 接口，生产构建里完全不存在。它只接受
@@ -206,19 +278,20 @@ jsDelivr 下载，失败用 `/var/www/site-prev` 整目录回滚。详细步骤�
   首屏底色。`index.html` 与 `scripts/gen-entries.mjs` 不再各自维护固定背景样式。
 - **入口**：首页顶栏右侧与文章页右上角的 `ThemeToggle.vue`；纯图标按钮带
   `aria-label` / `title`，键盘可操作。文章页没有顶栏，按钮用 `.post-theme-toggle` 固定定位。
-- **无法变量化的差异**：集中在 `src/styles/theme.css`。浅色下顶栏与自定义光标取消
-  `mix-blend-mode: difference`，改为普通叠色；顶栏加一层纸色渐隐，保证内页滚动时导航可读；
-  翻页导轨的说明与横线略提亮。
+- **无法变量化的差异**：集中在 `src/styles/theme.css`。深色下顶栏文字用
+  `mix-blend-mode: difference` 自适应底层颜色，浅色主题改回普通叠色并加一层纸色渐隐，
+  保证内页滚动时导航可读；贴纸开关不参与混合，保持原色。自定义光标在深浅两套主题下
+  都用橙色。翻页导轨的说明与横线在浅色下略提亮。
 - **固定深色区域**：加载彩蛋与贴纸预览卡在两种主题下都保持深色，作为「影院 / 灯箱」式视觉，
   不做反转。
 - **颗粒质感**：`body::after` 固定在 `z-index: 650`，高于首页翻页层（2）与顶栏（600），
   低于光标、贴纸预览和加载彩蛋。浅色用 `opacity: .1` + `mix-blend-mode: multiply`，
-  深色用 `.045` + `normal`；首屏「01」描边单独使用 `--index-stroke`。
-- **Canvas**：`useVeins` 监听主题，切换后重新读取 `--ink-rgb` / `--orange-rgb`，清空并重绘，
-  避免曲线残留旧主题颜色。
-- **成本**：新增约 1 个 composable + 1 个按钮组件与少量覆盖样式；当前首页 JS gzip 53.0 KB、
-  CSS gzip 10.6 KB，仍在 60 / 15 KB 预算内。设计与验收细节见
-  [`docs/theme-plan.md`](../docs/theme-plan.md)。
+  深色用 `.045` + `normal`。
+- **Canvas**：`useVeins` 监听主题，切换后重新读取 `--ink-rgb` 并重绘；地球着色器使用固定的
+  太空 / 大气颜色，不依赖主题，只有下方说明文字和按钮使用主题令牌。
+- **成本**：新增约 1 个 composable + 1 个按钮组件与少量覆盖样式，加上封面地球的渲染逻辑；
+  当前首页 JS gzip 62.5 KB、CSS gzip 11.3 KB，仍在 65 / 15 KB 预算内。
+  设计与验收细节见 [`docs/theme-plan.md`](../docs/theme-plan.md)。
 
 ## 9. 视觉回归结果
 
@@ -234,9 +307,10 @@ jsDelivr 下载，失败用 `/var/www/site-prev` 整目录回滚。详细步骤�
 
 1280 / 768 / 500 与 375 / 320 宽度下均无页面横向溢出；翻页页面的正文在内部
 `.deck-scroll` 中滚动。主题切换另在 1280 / 500 / 375 截取深浅两套（输出在
-`notes/snapshots/theme-check/`，仅本地、已 gitignore）。首屏 JS gzip 约 53.0 KB、
-CSS gzip 约 10.6 KB，低于 60 KB / 15 KB 的预算；加载彩蛋海报为 3 张本地 JPEG
-（61–81 KB/张），单次只加载随机选中的一张。
+`notes/snapshots/theme-check/`，仅本地、已 gitignore）。首屏 JS gzip 约 62.5 KB、
+CSS gzip 约 11.3 KB；封面地球贴图 171 KB 在空闲后加载，矢量层（国界 / 省界 / 城市 /
+飞行线，gzip 约 74 KB）与弱机兜底的线框渲染 1.2 KB 都是异步 chunk；加载彩蛋海报为
+3 张本地 JPEG（61–81 KB/张），单次只加载随机选中的一张。
 
 ## 10. 已知取舍
 
@@ -263,3 +337,6 @@ CSS gzip 约 10.6 KB，低于 60 KB / 15 KB 的预算；加载彩蛋海报为 3 
   隧道，而不是把 Studio 暴露到公网。
 - **照片转码在浏览器**：省掉 sharp 与原生依赖，但 Safari 对 WebP 编码的版本有要求；
   工作台是给自己用的，遇到不支持的浏览器就先转成 JPG 再上传。
+- **地球深缩放的清晰度上限**：卫星贴图只有 2048×1024，放大到 4× 以上地面纹理不可避免地
+  变软；深缩放主要由屏幕空间的省界、城市点和文字承担可读性，不为 6× 再额外加载更大的
+  贴图（4K Blue Marble 会让异步资源翻几倍，而首屏体验并不受益）。

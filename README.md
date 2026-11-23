@@ -54,6 +54,9 @@ personal-site/
 │   ├── content/posts/*.md    文章唯一内容源（frontmatter + 正文）
 │   ├── content/profile.json  个人资料 / 封面 / 联系 / 页脚文案
 │   ├── content/photos.json   照片墙槽位与图库索引
+│   ├── content/geo/          世界国界、中国省界、城市与国家名数据（JSON）
+│   ├── content/travel.json   家乡 / 常驻地 / 去过的城市（飞行连线数据）
+│   ├── assets/earth/         封面地球贴图（2048×1024 WebP）
 │   ├── styles/               base.css / theme.css / home.css / article.css
 │   ├── utils/content.ts      构建期读取 md，导出文章列表与详情
 │   ├── utils/profile.ts      资料 JSON、**强调**与换行渲染
@@ -64,9 +67,9 @@ personal-site/
 │   ├── deploy.mjs            构建 → dist 孤儿分支 → 打印 SHA
 │   ├── snapshot.mjs          三档宽度截图
 │   └── lib/posts.mjs         构建期读取 frontmatter
-├── public/assets/photos/     照片墙图片（构建后位于 /assets/photos/）
-├── docs/                     方案与决策记录（索引、主题、双语、v2 迁移）
-├── notes/                    架构、部署、基线截图（不进入构建产物）
+├── public/
+│   ├── favicon.svg           枫叶贴纸图标
+│   └── assets/photos/        照片墙图片（构建后位于 /assets/photos/）
 ├── vite/                     Markdown 插件、旧链接重定向、资料注入、主题启动、内容工作台
 │   └── studio/               工作台页面（只在 dev 服务器提供，不进生产构建）
 ├── uno.config.ts             design tokens 唯一来源
@@ -130,14 +133,48 @@ link: /posts/hello-world.html # 可选，草稿指向的占位链接
 `src/components/DeckRail.vue`（右侧导航）与 `src/styles/home.css` 的 `.deck*` 规则。
 翻页过程中只有当前页与正在翻动的一页参与层叠，其余页面 `inert` 且对读屏隐藏。
 
+### 封面地球
+
+封面右侧是写实贴图地球：`GlobeCanvas.vue` 用一个 WebGL1 片元着色器在单位球上做光线求交，
+贴图是 NASA Blue Marble 风格的 2048×1024 WebP（`src/assets/earth/earth.webp`，约 171 KB），
+不引入 three.js 或地图库。贴图在页面空闲、且视口 ≥1024px 时才开始下载，加载后约 0.5s
+淡入；此前先显示深蓝占位球，不阻塞首屏。
+
+- 默认缓慢自转；鼠标按住可拖动旋转（松手带惯性）。在地球上滚动滚轮或双指捏合，会以光标 /
+  双指中点为锚点连续缩放 1×–6×，不会触发首页翻页；双击、点「放大到我这里」或按 `Esc` 在
+  全景与右半屏聚焦之间切换。聚焦时标题与跑马灯淡到 25% / 30%。缩放交给浏览器合成器，
+  动画期间 60fps，WebGL 的绘制分辨率按缩放倍数提升（上限 2048）；结束后回到 30fps。
+- 分级地图标注：1× 显示世界国界与国家名；约 1.4× 起淡入中国省界，1.6× 起显示省名；
+  3.7× 起显示省会与主要城市，4.7× 起显示其余城市，同时国家名逐渐淡出。标注带屏幕空间
+  碰撞检测，按优先级和球面朝向挑选，不会叠在一起。
+- 矢量层：世界国界（Natural Earth 110m，约 6.1k 点）、中国省界（DataV.GeoAtlas，约 6.2k 点）、
+  中国国界（含南海诸岛界线）和全部文字都画在铺满视口的 Canvas 2D 画布上，不随舞台 CSS
+  缩放变糊；画布按 DPR 放大，线宽和字号按 CSS 像素保持恒定。数据与标注逻辑在异步 chunk
+  `globeOverlay` 里（gzip 约 74 KB），首屏后再加载。
+- 飞行连线：`src/content/travel.json` 记录家乡（潍坊诸城）、常驻地（山东青岛）和去过的城市
+  （泰安、深圳、黄岛）。青岛作为枢纽向各城市画抬升的大圆弧，诸城到青岛补一段低调的短连线；
+  虚线缓慢流动，彗星头沿线飞过，城市用橙色小点与「青岛 · 常驻」「诸城 · 家乡」等胶囊标注。
+  减少动效时只保留静态弧线。
+- 高亮位置来自一次 IP 粗略定位（`get.geojs.io`，显示国家名）：页面空闲后发出，
+  `credentials: omit`、4s 超时，尊重 DNT / GPC；窄屏或离线不请求，失败回落到北京。
+  标记点在屏幕上保持固定大小，放大后不会变成大光环。
+- 性能兜底：WebGL 不可用、检测到 SwiftShader / llvmpipe 软件渲染、核数或内存过低，或实测
+  帧耗时中位数超过 16ms 时，按需加载 Canvas 2D 线框地球（`src/utils/liteGlobe.ts`，gzip 约 1.2 KB），
+  拖动、定位、国界 / 标注 / 飞行线、缩放逻辑与 WebGL 版一致，只是没有贴图。可用 `?globe=lite` /
+  `?globe=webgl` 强制切换，方便对比。
+- 30fps（拖动 / 聚焦动画时 60fps）、DPR ≤ 2；离开封面、切走标签页、滚出视口或开启减少动效时
+  停帧 / 只保留静态帧。≤1023px 隐藏且不下载贴图，移动端不占首屏带宽。
+
 ## 主题切换
 
 默认跟随系统 `prefers-color-scheme`。首页顶栏右侧、文章页右上角的太阳 / 月亮按钮可以手动切换，
 选择写入 `localStorage`（键名 `personal-site:theme`），之后以手动选择为准；清除站点数据会回到跟随系统。
 
 主题在首屏绘制前由 `vite/theme-boot.ts` 注入的内联脚本确定，刷新或跨页不会先闪一下另一套主题。
-深浅两套颜色都在 `uno.config.ts` 里定义并输出为 CSS 变量；组件只引用变量。浅色下顶栏与自定义光标会
-取消 `mix-blend-mode` 的反色，纸纹改用正片叠底，加载彩蛋和贴纸预览卡则固定深色。
+深浅两套颜色都在 `uno.config.ts` 里定义并输出为 CSS 变量；组件只引用变量。深色下顶栏文字用
+`mix-blend-mode: difference` 自适应底层颜色，浅色主题改回普通叠色；自定义光标在深浅两套主题下
+都保持橙色，悬停标题或按钮时放大成实心反色圆（`difference`），底下的文字会一起反转。纸纹在
+浅色下改用正片叠底，加载彩蛋和贴纸预览卡则固定深色。
 
 实现入口：[`src/composables/useTheme.ts`](src/composables/useTheme.ts)、
 [`src/components/ThemeToggle.vue`](src/components/ThemeToggle.vue)、
@@ -145,14 +182,15 @@ link: /posts/hello-world.html # 可选，草稿指向的占位链接
 
 ## 贴纸
 
-首页左上角 W/H 右侧的 autumn 兔子卡片开关控制 8 枚可拖拽贴纸：3 张随机兔子 + 火花 /
+首页顶栏 W/H 左侧的 autumn 兔子卡片开关控制 8 枚可拖拽贴纸：3 张随机兔子 + 火花 /
 星星 / 爱心 / 音符 / 花，状态记忆在 `localStorage`。兔子每次刷新页面、每次按下开关都会
 从 9 张手绘里重新随机抽 3 张（不重复）；跟随鼠标的贴纸已经取消。
 
 每张兔子贴纸右上角有一个放大镜按钮：鼠标悬停或键盘聚焦弹出发光预览卡，深色卡面会随
 指针做左右 / 上下的 3D 起伏，背后有缓慢旋转的橙色光晕；点「翻面」或图片翻到背面，可以
-看到这张图的绘制日期（未填时显示「日期待补充」）。触屏点击打开、点遮罩或按 Esc 关闭。
-日期写在 `src/composables/useStickers.ts` 的 `rabbitPool` 里。兔子素材由作者手绘 PNG 生成
+看到这张图的绘制日期和一小段随手记，小记会逐字写出（标点后略有停顿）。预览卡在浅色主题
+下仍是深色卡面，卡内文字固定用浅色令牌。触屏点击打开、点遮罩或按 Esc 关闭。日期与小记
+写在 `src/composables/useStickers.ts` 的 `rabbitPool` 里。兔子素材由作者手绘 PNG 生成
 SVG（内嵌 WebP，保留纸纹，不是矢量描摹）；后 8 张保留了原画的纸张底色并做圆角裁切，
 像一张手账贴纸。贴纸的位置、旋转与移动端隐藏规则在
 `src/composables/useStickers.ts` 的 `rabbitSlots` / `stickerDefs` 中调整；图片在
@@ -233,5 +271,7 @@ commit SHA 与 jsDelivr 地址。服务器按这个 SHA 拉取，**禁止使用 
   用 `useDeck` 在客户端翻页。
 - 颜色令牌在 `uno.config.ts` 中定义深浅两套，输出为 CSS 变量；主题由 `data-theme` 切换，
   首屏前由 Vite 插件注入的启动脚本解析，避免闪烁。
-- 首屏 JS gzip 约 53.0 KB、CSS gzip 约 10.6 KB；加载彩蛋海报是本地 JPEG，
-  单次只加载随机选中的一张（约 60–81 KB）；兔子贴纸一次只请求抽中的 3 张。
+- 首屏 JS gzip 约 62.5 KB、CSS gzip 约 11.3 KB；封面地球贴图 171 KB 在空闲后加载，
+  矢量层（国界 / 省界 / 城市 / 飞行线，gzip 约 74 KB）与线框兜底 1.2 KB 都是异步 chunk，
+  首屏不需要；加载彩蛋海报是本地 JPEG，单次只加载随机选中的一张（约 60–81 KB）；
+  兔子贴纸一次只请求抽中的 3 张。

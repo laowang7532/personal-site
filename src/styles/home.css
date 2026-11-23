@@ -750,7 +750,10 @@ body.deck-mode {
   opacity: 1;
 }
 
-/* ---------------- 自定义光标 ---------------- */
+/* ---------------- 自定义光标 ----------------
+   小圆点始终是橙色；悬停可交互元素时放大成实心白圆。
+   放大态用 difference 反色底下的内容：标题、按钮和图片都会在圆内变色，
+   既保留文字轮廓，又能清楚看到光标范围。 */
 .cursor {
   position: fixed;
   top: 0;
@@ -762,10 +765,10 @@ body.deck-mode {
   background: var(--orange);
   pointer-events: none;
   transform: translate(-50%, -50%);
-  mix-blend-mode: difference;
   transition:
-    width 0.2s,
-    height 0.2s,
+    width 0.24s var(--ease),
+    height 0.24s var(--ease),
+    background-color 0.24s,
     opacity 0.3s;
   opacity: 0;
 }
@@ -775,12 +778,18 @@ body.deck-mode {
 }
 
 .cursor.grow {
-  width: 34px;
-  height: 34px;
-  background: var(--ink);
+  width: 44px;
+  height: 44px;
+  background: #fff;
+  mix-blend-mode: difference;
 }
 
 /* ---------------- 顶栏：翻到内页后显示导航 ---------------- */
+/* 只让文字反色，贴纸开关保持自己的颜色（mix-blend 不能被子元素取消） */
+.topbar-blend {
+  mix-blend-mode: difference;
+}
+
 .topbar-nav {
   opacity: 0;
   transform: translateY(-6px);
@@ -817,9 +826,213 @@ body.deck-mode {
   color: var(--ink);
 }
 
-/* ---------------- Hero 描边序号 ---------------- */
-.hero-index {
-  -webkit-text-stroke: 1px var(--index-stroke);
+/* ---------------- Hero 地球 ----------------
+   贴图球体由 WebGL 画在透明画布里，画布外的冷色光晕交给 CSS。 */
+/* 地球聚焦放大用的是 transform，舞台的包围盒会被算进 .deck-scroll 的滚动区域。
+   在 hero 上裁掉这些不可见溢出，避免放大地球时凭空冒出一条滚动条。
+   fixed 的矢量层不受影响：它的包含块在上面的 .deck-page。 */
+.hero {
+  overflow: hidden;
+  overflow: clip;
+}
+
+.hero-main {
+  position: relative;
+  z-index: 1;
+  transition: opacity 0.45s var(--ease);
+}
+
+/* 地球聚焦放大后，标题退到背景，避免和球体抢注意力 */
+html.globe-focus .hero-main {
+  opacity: 0.25;
+}
+
+.hero-globe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: clamp(0px, 4.5vw, 64px);
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: clamp(320px, min(40vw, 65vh), 560px);
+  /* 不用 transform 垂直居中：它会给 fixed 子元素当包含块，
+     矢量层就没法铺满整页视口了 */
+  height: max-content;
+  margin-block: auto;
+  pointer-events: none;
+}
+
+.globe-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  transform-origin: 50% 50%;
+  transition: transform 900ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.globe-stage.is-dragging {
+  cursor: grabbing;
+}
+
+/* 窗口尺寸变化时直接跳到新位置，不要补间 */
+.globe-stage.is-resizing {
+  transition: none;
+}
+
+/* 滚轮/双指缩放是连续操作，不需要 900ms 的补间 */
+.globe-stage.is-zooming {
+  transition: none;
+}
+
+.globe-stage::before {
+  content: '';
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 30%,
+    rgba(var(--blue-rgb), 0.2),
+    rgba(var(--blue-rgb), 0.06) 58%,
+    transparent 74%
+  );
+  filter: blur(8px);
+}
+
+.globe-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 矢量层铺满视口，但不参与舞台的 CSS 缩放，文字与线条在任何缩放下都清晰。
+   fixed 相对最近的 transform 祖先（.deck-page，正好是整页视口），
+   不参与 .deck-scroll 的可滚动区域计算，避免封面页凭空多出一条滚动条。 */
+.globe-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  /* canvas 是替换元素，inset 不会自动撑开，尺寸要显式给 */
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* WebGL 不可用时的静态球体，不参与动画 */
+.globe-fallback {
+  position: absolute;
+  inset: 11%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.24), transparent 34%),
+    radial-gradient(circle at 68% 72%, #102a4a, #0a1728 62%, #060d17 100%);
+  box-shadow:
+    inset -18px -22px 46px rgba(0, 0, 0, 0.55),
+    inset 12px 14px 32px rgba(80, 140, 220, 0.22),
+    0 0 46px rgba(var(--blue-rgb), 0.16);
+}
+
+.globe-caption {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  /* 10% 是球体与舞台之间的留白，让说明文字对齐球体左缘而不是画布左缘 */
+  padding-left: calc(10% + 4px);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  pointer-events: auto;
+}
+
+/* 放大后说明条浮在球体下缘，做成一枚深色玻璃胶囊保证可读性 */
+.globe-caption.is-focused {
+  align-self: flex-start;
+  margin-left: calc(10% + 4px - 12px);
+  padding: 7px 12px;
+  border-radius: 999px;
+  /* 不用 backdrop-filter：软件合成时整块背景模糊会卡住聚焦动画 */
+  background: rgba(8, 12, 20, 0.78);
+  color: #f4f1ea;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.24);
+}
+
+.globe-caption.is-focused .globe-action {
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #f4f1ea;
+}
+
+.globe-caption.is-focused .globe-action:hover {
+  border-color: var(--orange);
+  color: #fff;
+}
+
+.globe-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.globe-place i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 8px rgba(var(--orange-rgb), 0.7);
+  animation: globe-pulse 2.2s ease-in-out infinite;
+}
+
+.globe-action {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.globe-action:hover {
+  color: var(--orange);
+  border-color: var(--orange);
+}
+
+.globe-action:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+@keyframes globe-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
 }
 
 /* ---------------- 按钮 ---------------- */
@@ -871,6 +1084,11 @@ body.deck-mode {
   border-top: 1px solid var(--line-soft);
   border-bottom: 1px solid var(--line-soft);
   background: var(--overlay-soft);
+  transition: opacity 0.45s var(--ease);
+}
+
+html.globe-focus .marquee {
+  opacity: 0.3;
 }
 
 .marquee-track {
@@ -1084,6 +1302,16 @@ body.deck-mode {
   inset: 0;
   z-index: 520;
   pointer-events: none;
+  transition: opacity 0.45s var(--ease);
+}
+
+/* 地球放大时把贴纸压暗，让右半屏只剩球体 */
+html.globe-focus .stickers {
+  opacity: 0.12;
+}
+
+html.globe-focus .sticker {
+  pointer-events: none;
 }
 
 .sticker {
@@ -1294,6 +1522,13 @@ body.deck-mode {
   --tilt-y: 0deg;
   --glow-x: 50%;
   --glow-y: 30%;
+  /* 预览卡在深浅两套主题下都保持深色卡面，
+     卡内文字因此固定用深色主题的浅色令牌，不跟随页面主题变黑 */
+  --ink: #f2efe9;
+  --ink-2: #a9a49b;
+  --ink-3: #6b675f;
+  --orange: #ea580c;
+  --orange-rgb: 234, 88, 12;
   position: fixed;
   top: 50%;
   left: 50%;
@@ -1363,7 +1598,9 @@ body.deck-mode {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
+  padding: 22px 18px;
+  overflow: hidden;
   transform: rotateY(180deg);
   background:
     radial-gradient(110% 85% at 20% 0%, rgba(255, 158, 63, 0.18), transparent 58%),
@@ -1559,6 +1796,55 @@ body.deck-mode {
   opacity: 0.8;
 }
 
+/* 背面的小记：翻过来时逐字出现。
+   透明占位的全量文字负责撑开高度，打字层绝对定位叠在上面，
+   这样逐字显示时卡片不会跳。 */
+.sticker-back-desc {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 272px;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.9;
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+
+.sticker-back-desc-ghost {
+  display: block;
+  visibility: hidden;
+}
+
+.sticker-back-desc-typed {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.sticker-back-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 1em;
+  margin-left: 2px;
+  background: var(--orange);
+  vertical-align: -0.14em;
+  animation: caret-blink 880ms steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  0%,
+  52% {
+    opacity: 1;
+  }
+
+  53%,
+  100% {
+    opacity: 0;
+  }
+}
+
 .sticker-back-label {
   color: var(--ink-2);
   font-size: 11px;
@@ -1585,7 +1871,7 @@ body.deck-mode {
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 50%;
   background: rgba(12, 10, 9, 0.62);
-  color: var(--ink-2);
+  color: rgba(242, 239, 233, 0.74);
   cursor: pointer;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -1689,18 +1975,15 @@ body.deck-mode {
   }
 }
 
-/* ---------------- 贴纸开关 ---------------- */
+/* ---------------- 贴纸开关 ----------------
+   放在顶栏 W/ H 的左边，跟随顶栏一起排布，不再单独定位。 */
 .sticker-toggle {
-  position: fixed;
-  top: 10px;
-  right: auto;
-  bottom: auto;
-  left: calc(var(--pad) + 44px);
-  z-index: 700;
+  position: relative;
+  flex: none;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 50%;
@@ -1789,6 +2072,18 @@ body.deck-mode {
   }
 }
 
+@media (max-width: 1023px) {
+  /* hero-globe 自身是 display:flex，窄屏在这里统一隐藏 */
+  .hero-globe {
+    display: none;
+  }
+
+  /* 桌面端让 hero-main 按内容收窄，避免透明盒子盖住地球的按钮 */
+  .hero-main {
+    width: 100%;
+  }
+}
+
 @media (max-width: 1024px) {
   .t1 {
     grid-column: span 2;
@@ -1853,11 +2148,6 @@ body.deck-mode {
     display: none;
   }
 
-  .sticker-toggle {
-    top: 10px;
-    left: calc(var(--pad) + 42px);
-  }
-
   .sticker-toggle-art {
     width: 28px;
     height: 32px;
@@ -1883,6 +2173,14 @@ body.deck-mode {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .globe-place i {
+    animation: none;
+  }
+
+  .globe-stage {
+    transition-duration: 1ms;
+  }
+
   .rabbit-ear {
     animation: none;
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GlobeCanvas from '@/components/GlobeCanvas.vue'
 import MarqueeBand from '@/components/MarqueeBand.vue'
 import { multiline, profile } from '@/utils/profile'
 </script>
@@ -7,9 +8,7 @@ import { multiline, profile } from '@/utils/profile'
   <section
     class="hero relative flex min-h-full flex-col px-[var(--pad)] pt-[clamp(96px,13vh,120px)]"
   >
-    <div
-      class="hero-main-wrap grid flex-1 grid-cols-[1fr_auto] items-end gap-5 pb-[clamp(38px,7vh,64px)] max-lg:grid-cols-1"
-    >
+    <div class="hero-main-wrap relative flex flex-1 items-end pb-[clamp(38px,7vh,64px)]">
       <div class="hero-main max-w-[min(1000px,86%)] max-lg:max-w-full">
         <p class="eyebrow reveal mb-[26px] font-mono text-[12px] tracking-[.16em] text-orange">
           {{ profile.eyebrow }}
@@ -32,10 +31,8 @@ import { multiline, profile } from '@/utils/profile'
         </div>
       </div>
 
-      <div
-        class="hero-index select-none self-center text-[clamp(5rem,16vw,14rem)] font-bold leading-none text-transparent max-lg:hidden"
-      >
-        01
+      <div class="hero-globe">
+        <GlobeCanvas />
       </div>
     </div>
 

@@ -104,7 +104,7 @@ const browser = await puppeteer.launch({
     '--no-proxy-server',
     '--hide-scrollbars',
     '--force-device-scale-factor=1',
-    '--disable-gpu',
+    '--enable-unsafe-swiftshader',
   ],
 })
 

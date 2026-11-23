@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-const SELECTOR = 'a, button, .tile, .sticker'
-/** 小圆点按钮不放大光标，否则光学差会把按钮整个盖住 */
-const KEEP_SMALL = '.sticker-peek, .sticker-preview-close'
+/** 标题和按钮都会把光标放大成实心反色圆，底色与文字会一起反转 */
+const SELECTOR = 'a, button, .tile, .sticker, h1, h2, [role="button"]'
+/** 小圆点按钮不放大光标，否则大圆会盖住按钮和图标 */
+const KEEP_SMALL = '.sticker-peek, .sticker-preview-close, .globe-action'
 
 function shouldGrow(target: EventTarget | null): boolean {
   const element = target instanceof Element ? target : null

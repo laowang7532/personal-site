@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StickerToggle from '@/components/StickerToggle.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useClock } from '@/composables/useClock'
 import { useDeck } from '@/composables/useDeck'
@@ -17,17 +18,20 @@ const links = [
 
 <template>
   <header
-    class="topbar pointer-events-none fixed inset-x-0 top-0 z-[600] flex items-center justify-between px-[var(--pad)] py-5 mix-blend-difference"
+    class="topbar pointer-events-none fixed inset-x-0 top-0 z-[600] flex items-center justify-between px-[var(--pad)] py-5"
   >
-    <a
-      class="logo pointer-events-auto text-[15px] font-bold tracking-[.08em]"
-      href="#top"
-      :aria-label="`${profile.name} · 回到封面`"
-    >
-      W<span class="mx-[1px] text-orange">/</span>H
-    </a>
+    <div class="pointer-events-auto flex items-center gap-1.5">
+      <StickerToggle />
+      <a
+        class="logo topbar-blend text-[15px] font-bold tracking-[.08em]"
+        href="#top"
+        :aria-label="`${profile.name} · 回到封面`"
+      >
+        W<span class="mx-[1px] text-orange">/</span>H
+      </a>
+    </div>
 
-    <div class="pointer-events-auto flex items-center gap-[26px] max-sm:gap-4">
+    <div class="topbar-blend pointer-events-auto flex items-center gap-[26px] max-sm:gap-4">
       <nav
         class="topbar-nav flex gap-[26px] max-sm:gap-4"
         :class="{ 'is-visible': navVisible }"

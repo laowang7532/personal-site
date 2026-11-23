@@ -6,20 +6,13 @@
 
 /* difference 在浅底上会把深色字反成浅色，浅色主题改回普通叠色 */
 html[data-theme='light'] .topbar {
-  mix-blend-mode: normal;
   color: var(--ink);
   /* 内页滚动时内容会从顶栏下方经过，用纸色渐隐保证导航可读 */
   background: linear-gradient(to bottom, var(--bg) 0%, transparent 100%);
 }
 
-/* 自定义光标同理：浅色下用深色实心点，放大时用橙色 */
-html[data-theme='light'] .cursor {
+html[data-theme='light'] .topbar-blend {
   mix-blend-mode: normal;
-  background: var(--ink);
-}
-
-html[data-theme='light'] .cursor.grow {
-  background: var(--orange);
 }
 
 /* 浅底上细线的可见度比深底低，翻页导轨略提亮 */

@@ -1,28 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import rabbitToggleArt from '@/assets/stickers/rabbit-autumn.svg'
 import {
   pickRabbits,
   rabbitSlots,
   stickerDefs,
+  stickerRerollKey,
+  stickersEnabled as enabled,
   useStickerDrag,
   type RabbitArtwork,
   type StickerDef,
 } from '@/composables/useStickers'
 
-const STORAGE_KEY = 'personal-site:stickers'
-
-function readPreference(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) !== '0'
-  } catch {
-    return true
-  }
-}
-
 const drag = useStickerDrag()
 const layer = ref<HTMLElement | null>(null)
-const enabled = ref(readPreference())
 
 /** 每次刷新随机抽三只兔子；开关按钮时再换一批。 */
 const rabbits = ref<RabbitArtwork[]>(pickRabbits(rabbitSlots.length))
@@ -43,6 +33,56 @@ const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const hoverCapable = window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
 let wiggleTimer = 0
+
+/* 翻到背面时，小记逐字出现，模拟手写 */
+const typedCount = ref(0)
+const typing = ref(false)
+let typeTimer = 0
+
+const typedDesc = computed(() =>
+  Array.from(preview.value?.rabbit.desc ?? '')
+    .slice(0, typedCount.value)
+    .join(''),
+)
+
+function stopTyping(): void {
+  window.clearTimeout(typeTimer)
+  typeTimer = 0
+  typing.value = false
+}
+
+/** 逐字写出；标点后停一拍，字与字之间带一点随机间隔，更像落笔 */
+function typeNext(chars: string[]): void {
+  typedCount.value += 1
+  if (typedCount.value >= chars.length) {
+    stopTyping()
+    return
+  }
+  const previous = chars[typedCount.value - 1] ?? ''
+  const pause = /[，。！？；：]/.test(previous) ? 240 : 52 + Math.random() * 40
+  typeTimer = window.setTimeout(() => typeNext(chars), pause)
+}
+
+function startTyping(): void {
+  stopTyping()
+  typedCount.value = 0
+
+  const chars = Array.from(preview.value?.rabbit.desc ?? '')
+  if (!chars.length) return
+
+  if (reduce) {
+    typedCount.value = chars.length
+    return
+  }
+
+  typing.value = true
+  typeTimer = window.setTimeout(() => typeNext(chars), 260)
+}
+
+watch(flipped, value => {
+  if (value) startTyping()
+  else stopTyping()
+})
 
 function stickerStyle(def: StickerDef, index = 0): Record<string, string | number | undefined> {
   const style: Record<string, string | number | undefined> = {
@@ -148,14 +188,6 @@ function reroll(): void {
   rabbitEpoch.value += 1
 }
 
-function toggle(): void {
-  enabled.value = !enabled.value
-  closePreview()
-  suppressHoverUntil = 0
-  // 每次按下开关都换一批兔子，关掉时也先备好下一批
-  reroll()
-}
-
 function onKeydown(event: KeyboardEvent): void {
   if (!preview.value) return
 
@@ -168,15 +200,17 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 watch(enabled, value => {
-  try {
-    localStorage.setItem(STORAGE_KEY, value ? '1' : '0')
-  } catch {
-    // localStorage 不可用时只影响记忆，不影响本次开关
-  }
   if (!value) {
     drag.cancel()
     closePreview()
   }
+})
+
+// 顶栏开关每按一次就换一批兔子；关闭时也先备好下一批
+watch(stickerRerollKey, () => {
+  suppressHoverUntil = 0
+  closePreview()
+  reroll()
 })
 
 onMounted(() => {
@@ -187,23 +221,12 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.clearInterval(wiggleTimer)
   window.clearTimeout(closeTimer)
+  stopTyping()
   document.removeEventListener('keydown', onKeydown, true)
 })
 </script>
 
 <template>
-  <button
-    class="sticker-toggle"
-    type="button"
-    role="switch"
-    :aria-checked="enabled"
-    :aria-label="enabled ? '隐藏贴纸' : '显示贴纸'"
-    :title="enabled ? '隐藏贴纸' : '显示贴纸'"
-    @click="toggle"
-  >
-    <img class="sticker-toggle-art" :src="rabbitToggleArt" alt="" draggable="false" />
-  </button>
-
   <div v-show="enabled" ref="layer" class="stickers">
     <div
       v-for="(rabbit, index) in rabbits"
@@ -354,6 +377,15 @@ onBeforeUnmount(() => {
             </span>
             <span v-else class="sticker-back-empty">日期待补充</span>
             <span class="sticker-back-rule" />
+            <p class="sticker-back-desc">
+              <span class="sr-only">{{ preview.rabbit.desc }}</span>
+              <span class="sticker-back-desc-ghost" aria-hidden="true">
+                {{ preview.rabbit.desc }}
+              </span>
+              <span class="sticker-back-desc-typed" aria-hidden="true"
+                >{{ typedDesc }}<i v-if="typing" class="sticker-back-caret"
+              /></span>
+            </p>
             <span class="sticker-back-label">
               {{ preview.rabbit.label }} · {{ preview.rabbit.latin }}
             </span>

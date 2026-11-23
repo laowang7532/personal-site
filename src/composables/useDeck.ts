@@ -220,10 +220,10 @@ function onTouchStart(event: TouchEvent): void {
   if (event.touches.length !== 1) return
   const target = event.target
   if (!(target instanceof Element)) return
-  // 贴纸、预览、按钮、链接上的手势保留给它们自己
+  // 贴纸、预览、地球、按钮、链接上的手势保留给它们自己
   if (
     target.closest(
-      '.sticker, .sticker-toggle, .sticker-preview-card, .sticker-preview-scrim, .deck-rail, a, button',
+      '.sticker, .sticker-toggle, .sticker-preview-card, .sticker-preview-scrim, .deck-rail, .hero-globe, a, button',
     )
   )
     return
