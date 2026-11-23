@@ -9,3 +9,4 @@ notes/snapshots/
 *.log
 .DS_Store?
 ._*
+.workbuddy/
