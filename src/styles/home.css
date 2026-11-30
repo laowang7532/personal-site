@@ -872,23 +872,13 @@ html.globe-focus .hero-main {
   cursor: grab;
   touch-action: none;
   transform-origin: 50% 50%;
-  transition: transform 900ms cubic-bezier(0.215, 0.61, 0.355, 1);
+  /* 缩放由 JS 逐帧推进（和矢量层同一帧），这里不能再挂 CSS transition */
   will-change: transform;
   -webkit-tap-highlight-color: transparent;
 }
 
 .globe-stage.is-dragging {
   cursor: grabbing;
-}
-
-/* 窗口尺寸变化时直接跳到新位置，不要补间 */
-.globe-stage.is-resizing {
-  transition: none;
-}
-
-/* 滚轮/双指缩放是连续操作，不需要 900ms 的补间 */
-.globe-stage.is-zooming {
-  transition: none;
 }
 
 .globe-stage::before {
@@ -925,7 +915,16 @@ html.globe-focus .hero-main {
   /* canvas 是替换元素，inset 不会自动撑开，尺寸要显式给 */
   width: 100%;
   height: 100%;
+  /* 翻页的 3D 旋转会让屏空间投影和球体错位：页一动手就快速藏起，
+     等页面落定后（.is-shown）再慢慢浮回来 */
+  opacity: 0;
+  transition: opacity 160ms ease-out;
   pointer-events: none;
+}
+
+.globe-overlay.is-shown {
+  opacity: 1;
+  transition: opacity 360ms var(--ease);
 }
 
 /* WebGL 不可用时的静态球体，不参与动画 */
@@ -2177,7 +2176,8 @@ html.globe-focus .sticker {
     animation: none;
   }
 
-  .globe-stage {
+  .globe-overlay,
+  .globe-overlay.is-shown {
     transition-duration: 1ms;
   }
 

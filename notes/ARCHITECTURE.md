@@ -199,15 +199,17 @@ Markdown 解析发生在构建期，markdown-it 不进入客户端 bundle；首�
 - **数据体积**：四份 geo JSON 与旅行线一起打进异步 `globeOverlay` chunk
   （约 219 KB raw / 74 KB gzip），首屏不需要；`travel.json` 只有几百字节。
 - **交互**：指针按住拖动旋转（松手带惯性）。在地球上滚轮 / 触控板捏合 / 双指捏合时，
-  `@wheel` 处理器 `preventDefault + stopPropagation`，按 `exp(-deltaY · k)` 以光标或双指中点为
-  锚点缩放 1×–6×，并临时加 `is-zooming` 关掉 900ms 的 CSS 补间；滚动结束后 180ms 再把
-  `renderScale` 提到 `min(2.5, zoom)`（上限 2048）重分配缓冲。舞台状态由 `zoomLevel` +
-  `panX / panY` 描述，`clampPan()` 保证球体至少留十分之一在视口内。双击 / 按钮 / `Esc`
-  在全景与聚焦预设之间切换：预设把球体放到 `min(60vw, 90vh, 1040px)`（约 810px @1440×900）
-  并垂直居中，镜头用同长的 ease-out-cubic 补间飞到高亮位置；hero 文案淡到 25%、跑马灯 30%、
-  贴纸 12%。`useDeck` 的 wheel 监听在 document 上，地球内的事件被 `stopPropagation` 截住，
-  所以在地球上滚轮不会翻页；在地球外仍然正常翻页。`touch-action: none` 与手势排除表保证
-  横滑不会翻页；离开封面页自动退出聚焦。
+  `@wheel` 处理器 `preventDefault + stopPropagation`，只在「全景」与「固定放大态」之间切换，
+  与指针位置无关：放大时球体左缘停在视口 1/3、占页面右侧约 2/3，倍率固定 6×，镜头按
+  可见区中心做 yaw 补偿，缩放前的视点原地放大；向下滚 / 再捏合回到全景。按钮 / 双击
+  进入同一布局，按钮会按球面投影反解 yaw + pitch，把高亮标记送到可见区中心；`Esc` 或
+  「回到全景」退出，放大期间没拖动过时还原进入前的镜头角度。舞台的 `zoomLevel` +
+  `panX / panY` 与镜头补间一样由 rAF 逐帧推进（ease-out-cubic，900ms），和屏幕空间矢量层
+  在同一帧计算，避免 CSS 合成器动画与主线程绘制差一两帧造成边界追不上球体；进入放大态时
+  同步把 `renderScale` 提到 `min(2.5, zoom)`（上限 2048）重分配缓冲，退出后延迟降回 1。
+  hero 文案淡到 25%、跑马灯 30%、贴纸 12%。`useDeck` 的 wheel 监听在 document 上，
+  地球内的事件被 `stopPropagation` 截住，所以在地球上滚轮不会翻页；在地球外仍然正常翻页。
+  `touch-action: none` 与手势排除表保证横滑不会翻页；离开封面页自动退出聚焦。
 - **高亮**：默认北京；页面空闲后向 `get.geojs.io` 请求一次 IP 粗略定位
   （`credentials: omit`、`referrerPolicy: no-referrer`，4s 超时，尊重 DNT / GPC，
   <1024px 或离线时跳过），失败保持北京。标记是橙色实心点 + 呼吸扩散环，说明文字显示

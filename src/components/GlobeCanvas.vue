@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import earthTextureUrl from '@/assets/earth/earth.webp'
 import { useDeck } from '@/composables/useDeck'
 import {
@@ -22,10 +22,15 @@ import type { LiteGlobe } from '@/utils/liteGlobe'
  * - 全屏三角形 + 片元着色器做光线求交、经纬贴图、昼夜过渡、海面高光与大气边缘，
  *   只有一个 program / 一个 buffer，没有 three.js 或其它三维库；
  * - 国界、标注与飞行线画在铺满视口的屏幕空间 Canvas 2D 层上（globeOverlay.ts），
- *   不跟着舞台缩放一起放大，任何缩放下文字和线条都清晰；
- * - 默认缓慢自转；可以按住拖动旋转；点下方按钮后，舞台用 CSS transform 放大到
- *   约 60vw / 90vh、镜头同时飞向高亮位置（900ms），再点一次缩回；缩放交给合成器，
- *   动画期间 60fps、WebGL 绘制分辨率按缩放倍数提升，结束后回到 30fps；
+ *   不跟着舞台缩放一起放大，任何缩放下文字和线条都清晰；翻页时整页在 3D 旋转，
+ *   屏空间投影会和球体错位，所以翻页期间隐藏这一层，页面落定后再淡入；
+ * - 默认缓慢自转；可以按住拖动旋转；滚轮（或双指捏合、点下方按钮、双击）
+ *   只在“全景”和“固定放大态”两档之间切换，与指针位置无关：放大时球体
+ *   左缘停在视口 1/3、占页面右侧约 2/3，倍率固定为 6×，镜头同时补偿偏移，
+ *   让当前视点落在可见区域中心；再操作一次回到全景；
+ * - 缩放动画由 JS 逐帧推进舞台 transform，和屏幕空间矢量层在同一帧计算，
+ *   避免“合成器动球、主线程画边界”造成的一两帧错位；动画期间 60fps、
+ *   WebGL 绘制分辨率按放大倍数提升，结束后回到 30fps；
  * - 高亮位置优先用 IP 粗略定位（geojs.io，可在 DNT / GPC / 窄屏时跳过），
  *   失败则回落到中国北京；
  * - 如果 WebGL 不可用、是 SwiftShader / llvmpipe 之类的软件渲染、核数内存过低，
@@ -51,8 +56,10 @@ const globeParam = new URLSearchParams(window.location.search).get('globe')
 const forceLite = globeParam === 'lite'
 const forceGL = globeParam === 'webgl'
 
-const { activeIndex } = useDeck()
+const { activeIndex, turning } = useDeck()
 const active = computed(() => activeIndex.value === 0)
+/** 矢量层是否可见：翻页的 3D 旋转期间藏起，等页面落定后再淡入 */
+const overlayShown = ref(false)
 
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const wide = window.matchMedia('(min-width: 1024px)')
@@ -61,9 +68,7 @@ const AUTO_SPIN = 0.00005 // rad/ms，约 125 秒转一圈
 const IDLE_RESUME = 2400
 const PITCH_LIMIT = 1.25
 const MAX_BUFFER = 2048
-const MIN_ZOOM = 1
 const MAX_ZOOM = 6
-const ZOOM_SETTLE = 180
 
 interface EarthPlace {
   lat: number
@@ -105,7 +110,29 @@ let panY = 0
 let renderScale = 1
 let highFpsUntil = 0
 let qualityTimer = 0
-let zoomTimer = 0
+/**
+ * 缩放的舞台位移由 JS 逐帧推进，和矢量层在同一帧绘制。
+ * 交给 CSS transition 的话，球体在合成器上跑、边界在主线程画，两者总差一两帧，
+ * 6× 时就是几十像素的错位，看起来像边界追不上球。
+ */
+interface ViewTween {
+  fromZoom: number
+  fromPanX: number
+  fromPanY: number
+  toZoom: number
+  toPanX: number
+  toPanY: number
+  start: number
+  duration: number
+}
+let viewTween: ViewTween | null = null
+/** 是否处于手动放大后的固定格局（球体占页面右侧约 2/3） */
+let fixedZoomed = false
+/** 进入固定放大态前的镜头角度，用于原样退出 */
+let restYaw = 0
+let restPitch = 0
+/** 放大期间是否拖动过镜头；拖动过就保留用户的视角，只补偿布局偏移 */
+let fixedDragged = false
 
 let raf = 0
 let running = false
@@ -360,6 +387,9 @@ function drawOverlay(now: number): void {
   const element = overlayCanvas.value
   const stageElement = stage.value
   if (!globeOverlay || !element || !stageElement) return
+  // 翻页时整页在做 3D 旋转，包围盒被透视压扁，屏空间投影会和球体错位：
+  // 这期间不画，等 turning 结束由 revealOverlay() 补一帧再淡入
+  if (turning.value) return
 
   if (!element.width || !element.height) syncOverlaySize()
   if (!element.width || !element.height) return
@@ -490,13 +520,32 @@ function tick(now: number): void {
   if (!running) return
   raf = requestAnimationFrame(tick)
 
-  const fast = dragging || now < highFpsUntil
+  const fast = dragging || viewTween !== null || now < highFpsUntil
   const interval = 1000 / (fast ? 60 : 30)
-  if (now - lastDraw < interval) return
+  // 60Hz 的 rAF 间隔在 16.6~16.8ms 之间抖动，留 1.5ms 容差，
+  // 否则偶尔 16.6 < 16.67 会被跳过，60fps 变成一顿一顿的 30fps
+  if (now - lastDraw < interval - 1.5) return
 
   const delta = lastFrame ? Math.min(now - lastFrame, 100) : interval
   lastFrame = now
   lastDraw = now
+
+  if (viewTween) {
+    const progress = Math.min(1, (now - viewTween.start) / viewTween.duration)
+    const eased = 1 - Math.pow(1 - progress, 3)
+    zoomLevel = viewTween.fromZoom + (viewTween.toZoom - viewTween.fromZoom) * eased
+    panX = viewTween.fromPanX + (viewTween.toPanX - viewTween.fromPanX) * eased
+    panY = viewTween.fromPanY + (viewTween.toPanY - viewTween.fromPanY) * eased
+
+    if (progress >= 1) {
+      zoomLevel = viewTween.toZoom
+      panX = viewTween.toPanX
+      panY = viewTween.toPanY
+      viewTween = null
+    }
+    // 先落 transform 再画矢量层：同一帧读到的包围盒就是当前帧显示的位置
+    applyStage()
+  }
 
   if (tweening) {
     const progress = tweenDuration ? Math.min(1, (now - tweenStart) / tweenDuration) : 1
@@ -522,7 +571,7 @@ function tick(now: number): void {
   draw(now)
 
   // 减少动效模式下没有持续动画，画完这一帧就停
-  if (reduce && !tweening && !dragging && Math.abs(spin) < 0.00005) {
+  if (reduce && !tweening && !viewTween && !dragging && Math.abs(spin) < 0.00005) {
     stopLoop()
   }
 }
@@ -581,8 +630,11 @@ function onPointerMove(event: PointerEvent): void {
       const [a, b] = [...pointers.values()]
       if (!a || !b) return
       const span = Math.hypot(a.x - b.x, a.y - b.y)
+      // 双指捏合同样只在“全景 ⇄ 固定放大态”两档间切换
       if (pinchSpan > 10 && span > 10) {
-        applyZoom((a.x + b.x) / 2, (a.y + b.y) / 2, span / pinchSpan)
+        const ratio = span / pinchSpan
+        if (ratio > 1.05) enterFixedZoom()
+        else if (ratio < 0.95 && focused.value) resetView()
       }
       pinchSpan = span
       return
@@ -591,6 +643,7 @@ function onPointerMove(event: PointerEvent): void {
 
   if (!dragging) return
 
+  if (fixedZoomed) fixedDragged = true
   const now = performance.now()
   const dx = event.clientX - dragX
   const dy = event.clientY - dragY
@@ -622,7 +675,7 @@ function endDrag(event: PointerEvent): void {
   if (reduce) draw(performance.now())
 }
 
-/* ---------------- 视图：自由缩放与聚焦预设 ---------------- */
+/* ---------------- 视图：全景与固定放大态 ---------------- */
 
 /** 舞台未缩放时的球心（viewport 坐标） */
 function baseCenter(): { x: number; y: number } {
@@ -634,29 +687,6 @@ function baseCenter(): { x: number; y: number } {
   const rect = wrapper.getBoundingClientRect()
   const width = element.offsetWidth || rect.width
   return { x: rect.left + rect.width / 2, y: rect.top + width / 2 }
-}
-
-/** 点“放大”按钮时的预设：右半屏居中，球体约 60vw / 90vh */
-function focusGeometry(): { zoom: number; panX: number; panY: number } | null {
-  const element = stage.value
-  if (!element) return null
-
-  const base = baseCenter()
-  const stageWidth = element.offsetWidth || 1
-  // --pad 是 clamp() 表达式，custom property 读出来不会求值，直接用 hero 的实测内边距
-  const hero = element.closest('.hero')
-  const pad = (hero && Number.parseFloat(getComputedStyle(hero).paddingRight)) || 32
-  const targetDiameter = Math.max(
-    280,
-    Math.min(window.innerWidth * 0.6, window.innerHeight * 0.9, 1040),
-  )
-  const zoom = Math.max(1, targetDiameter / (stageWidth * BASE_RADIUS))
-
-  return {
-    zoom,
-    panX: window.innerWidth - pad - targetDiameter / 2 - base.x,
-    panY: window.innerHeight / 2 - base.y,
-  }
 }
 
 function applyStage(): void {
@@ -674,64 +704,184 @@ function applyStage(): void {
   element.style.transform = `translate3d(${panX.toFixed(2)}px, ${panY.toFixed(2)}px, 0) scale(${zoomLevel.toFixed(4)})`
 }
 
-/** 自由缩放时别让球体整个飞出视口，至少留十分之一个球在画面里 */
-function clampPan(): void {
-  const element = stage.value
-  if (!element) return
-
-  const radius = (element.offsetWidth || 1) * BASE_RADIUS * 0.5 * zoomLevel
-  const base = baseCenter()
-  panX = clamp(panX, -radius * 0.9 - base.x, window.innerWidth + radius * 0.9 - base.x)
-  panY = clamp(panY, -radius * 0.9 - base.y, window.innerHeight + radius * 0.9 - base.y)
-}
-
 function setZoomed(value: boolean): void {
   if (focused.value !== value) focused.value = value
 }
 
-function updateRenderScale(): void {
-  if (mode.value !== 'gl') return
-  const next = Math.min(2.5, Math.max(1, zoomLevel))
-  if (Math.abs(next - renderScale) < 0.02) return
-  renderScale = next
-  resize()
+/**
+ * 让定位标记正好落在右侧可见区域中心所需的镜头角度。
+ * 先按屏幕横向偏移 u 解出 yaw（x 只受 yaw 影响），再按纬度把俯仰对到
+ * 视线水平线上；高纬度点横向够不到面板中心时按边界收敛。
+ * 传入目标缩放 / 位移可以在应用之前算出最终角度。
+ */
+function markerAimAngles(zoomValue = zoomLevel, panValue = panX): { yaw: number; pitch: number } {
+  const element = stage.value
+  const base = baseCenter()
+  const radius = (element?.offsetWidth || 1) * BASE_RADIUS * 0.5 * zoomValue
+  const panelCenterX = (window.innerWidth / 3 + window.innerWidth) / 2
+  const u = clamp((panelCenterX - (base.x + panValue)) / radius, -0.999, 0.999)
+
+  const lat = Math.asin(clamp(markerLocal[1], -1, 1))
+  const lon = Math.atan2(markerLocal[0], markerLocal[2])
+  const cosLat = Math.cos(lat) || 1e-6
+  const shifted = Math.asin(clamp(u / cosLat, -0.999, 0.999))
+
+  return {
+    yaw: shifted - lon,
+    pitch: clamp(Math.atan2(Math.sin(lat), cosLat * Math.cos(shifted)), -PITCH_LIMIT, PITCH_LIMIT),
+  }
 }
 
-/** 以屏幕上的某一点为锚点缩放：鼠标/手指下的球面位置保持不动 */
-function applyZoom(clientX: number, clientY: number, factor: number): void {
-  const previous = zoomLevel
-  const next = clamp(previous * factor, MIN_ZOOM, MAX_ZOOM)
-  if (Math.abs(next - previous) < 0.0005) return
+/**
+ * 固定放大态下，右侧 2/3 可见区域中心相对球心的 yaw 偏移。
+ * 放大后球心被推到屏幕右侧，要把镜头往左转同样的角度，当前视点才会落在
+ * 可见区域中心；缩回时反向补偿，来回缩放不会改变朝向。
+ */
+function visibleCenterYawOffset(zoomValue = zoomLevel, panValue = panX): number {
+  const element = stage.value
+  if (!element) return 0
 
-  if (next <= 1.0005) {
-    zoomLevel = 1
-    panX = 0
-    panY = 0
-    setZoomed(false)
-  } else {
-    const base = baseCenter()
-    const centerX = base.x + panX
-    const centerY = base.y + panY
-    const ratio = next / previous
-    panX = clientX - (clientX - centerX) * ratio - base.x
-    panY = clientY - (clientY - centerY) * ratio - base.y
-    zoomLevel = next
-    clampPan()
-    setZoomed(true)
+  const radius = (element.offsetWidth || 1) * BASE_RADIUS * 0.5 * zoomValue
+  if (!radius) return 0
+
+  const panelCenterX = (window.innerWidth / 3 + window.innerWidth) / 2
+  const ballCenterX = baseCenter().x + panValue
+  const u = clamp((panelCenterX - ballCenterX) / radius, -0.999, 0.999)
+  return Math.asin(clamp(u / Math.cos(pitch), -1, 1))
+}
+
+/** 舞台缩放补间：从当前几何平滑过渡到目标几何 */
+function tweenView(toZoom: number, toPanX: number, toPanY: number): void {
+  const duration = reduce ? 0 : FOCUS_MS
+  if (duration <= 0) {
+    viewTween = null
+    zoomLevel = toZoom
+    panX = toPanX
+    panY = toPanY
+    applyStage()
+    return
   }
 
-  stage.value?.classList.add('is-zooming')
-  applyStage()
-  spin = 0
-  tweening = false
-  lastInteraction = performance.now()
-  highFpsUntil = performance.now() + 180
+  viewTween = {
+    fromZoom: zoomLevel,
+    fromPanX: panX,
+    fromPanY: panY,
+    toZoom,
+    toPanX,
+    toPanY,
+    start: performance.now(),
+    duration,
+  }
+  highFpsUntil = Math.max(highFpsUntil, performance.now() + duration + 120)
+  startLoop()
+}
 
-  window.clearTimeout(zoomTimer)
-  zoomTimer = window.setTimeout(() => {
-    stage.value?.classList.remove('is-zooming')
-    updateRenderScale()
-  }, ZOOM_SETTLE)
+/**
+ * 手动缩放的固定放大态：直接放大到上限，球体左缘停在视口 1/3
+ * （占页面约 2/3），并把当前视点转到可见区域中心。
+ * 结果只取决于球体本身，和指针在哪儿无关。
+ * aimAtMarker 用于“放大到我这里”按钮：镜头飞到高亮位置而不是停在当前视点。
+ */
+function enterFixedZoom(aimAtMarker = false): void {
+  if (fixedZoomed) return
+  const element = stage.value
+  if (!element) return
+
+  fixedZoomed = true
+  fixedDragged = false
+  restYaw = yaw
+  restPitch = pitch
+  setZoomed(true)
+  lastInteraction = performance.now()
+  spin = 0
+  window.clearTimeout(qualityTimer)
+  highFpsUntil = performance.now() + FOCUS_MS + 120
+
+  // 聚焦后底部说明条会变成胶囊，挤动 hero-globe 的 flex 布局；
+  // 等这次 DOM 更新落定再量球心，否则 panY 会差几个像素
+  void nextTick(() => {
+    if (!fixedZoomed || !stage.value) return
+
+    const base = baseCenter()
+    const radius = (element.offsetWidth || 1) * BASE_RADIUS * 0.5 * MAX_ZOOM
+    const toPanX = window.innerWidth / 3 + radius - base.x
+    const toPanY = window.innerHeight / 2 - base.y
+
+    if (aimAtMarker) {
+      const aim = markerAimAngles(MAX_ZOOM, toPanX)
+      targetYaw = nearestAngle(aim.yaw, yaw)
+      targetPitch = aim.pitch
+    } else {
+      targetYaw = yaw + visibleCenterYawOffset(MAX_ZOOM, toPanX)
+      targetPitch = pitch
+    }
+    tweenFromYaw = yaw
+    tweenFromPitch = pitch
+    tweenStart = performance.now()
+    tweenDuration = reduce ? 0 : FOCUS_MS
+    tweening = !reduce
+
+    // 放大后的球体需要更高的绘制分辨率，先升采样再开始缩放
+    if (mode.value === 'gl') {
+      renderScale = Math.min(2.5, MAX_ZOOM)
+      resize()
+    }
+
+    tweenView(MAX_ZOOM, toPanX, toPanY)
+
+    if (reduce) {
+      yaw = targetYaw
+      pitch = targetPitch
+      draw(performance.now())
+    } else {
+      startLoop()
+    }
+  })
+}
+
+/** 回到全景：缩放、位移和固定放大态的镜头补偿一起复位 */
+function resetView(): void {
+  // 双击会在同一个 tick 里先进入再退出；布局还没应用时 zoomLevel 仍是 1，
+  // 此时不能按放大后的球心去补偿镜头，否则会凭空转一个角度
+  const zoomed = fixedZoomed && zoomLevel > 1
+  const offset = zoomed ? visibleCenterYawOffset() : 0
+  lastInteraction = performance.now()
+  spin = 0
+  window.clearTimeout(qualityTimer)
+  fixedZoomed = false
+  setZoomed(false)
+  tweenView(1, 0, 0)
+
+  if (zoomed) {
+    if (fixedDragged) {
+      // 放大期间用户自己转过地球：保留视角，只抵消布局造成的偏移
+      targetYaw = yaw - offset
+      targetPitch = pitch
+    } else {
+      // 否则原样还原进入前的角度（按钮进入时镜头飞过，不能只减偏移）
+      targetYaw = nearestAngle(restYaw, yaw)
+      targetPitch = clamp(restPitch, -PITCH_LIMIT, PITCH_LIMIT)
+    }
+    tweenFromYaw = yaw
+    tweenFromPitch = pitch
+    tweenStart = performance.now()
+    tweenDuration = reduce ? 0 : FOCUS_MS
+    tweening = !reduce && active.value
+    if (!tweening) {
+      yaw = targetYaw
+      pitch = targetPitch
+    }
+  } else {
+    tweening = false
+  }
+
+  qualityTimer = window.setTimeout(
+    () => {
+      renderScale = 1
+      resize()
+    },
+    reduce ? 30 : FOCUS_MS + 100,
+  )
 
   if (reduce) draw(performance.now())
   else startLoop()
@@ -745,69 +895,21 @@ function onWheel(event: WheelEvent): void {
 
   const multiplier = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1
   const delta = event.deltaY * multiplier
-  if (Math.abs(delta) < 0.4) return
+  if (Math.abs(delta) < 2) return
 
-  // 触控板双指捏合会带 ctrlKey，步长更细腻
-  const factor = Math.exp(-delta * (event.ctrlKey ? 0.012 : 0.0016))
-  applyZoom(event.clientX, event.clientY, factor)
+  if (delta < 0) enterFixedZoom()
+  else if (focused.value) resetView()
 }
 
 function toggleFocus(): void {
-  focused.value = !focused.value
-  lastInteraction = performance.now()
-  spin = 0
-  window.clearTimeout(qualityTimer)
-  window.clearTimeout(zoomTimer)
-  stage.value?.classList.remove('is-zooming')
-  highFpsUntil = performance.now() + FOCUS_MS + 120
+  if (fixedZoomed) resetView()
+  else enterFixedZoom()
+}
 
-  if (focused.value) {
-    const geometry = focusGeometry()
-    if (geometry) {
-      zoomLevel = geometry.zoom
-      panX = geometry.panX
-      panY = geometry.panY
-    }
-    applyStage()
-
-    targetYaw = nearestAngle(yawFor(markerLocal), yaw)
-    targetPitch = clamp(pitchFor(markerLocal), -PITCH_LIMIT, PITCH_LIMIT)
-    tweenFromYaw = yaw
-    tweenFromPitch = pitch
-    tweenStart = performance.now()
-    tweenDuration = reduce ? 0 : FOCUS_MS
-    tweening = !reduce
-
-    // 放大后的球体需要更高的绘制分辨率，先升采样再开始 CSS 缩放；
-    // 线框兜底跑在弱机上，保持原缓冲不重分配，宁可略软也别卡住合成器
-    if (mode.value === 'gl') {
-      renderScale = Math.min(2.5, Math.max(1, zoomLevel))
-      resize()
-    }
-
-    if (reduce) {
-      yaw = targetYaw
-      pitch = targetPitch
-      draw(performance.now())
-    } else {
-      startLoop()
-    }
-  } else {
-    zoomLevel = 1
-    panX = 0
-    panY = 0
-    applyStage()
-    tweening = false
-    qualityTimer = window.setTimeout(
-      () => {
-        renderScale = 1
-        resize()
-      },
-      reduce ? 30 : FOCUS_MS + 100,
-    )
-    if (reduce) draw(performance.now())
-    else startLoop()
-  }
+/** “放大到我这里”按钮：进入固定放大态时对准定位标记 */
+function focusHere(): void {
+  if (fixedZoomed) resetView()
+  else enterFixedZoom(true)
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -844,8 +946,15 @@ function applyPlace(lat: number, lon: number, label: string, resolved: boolean):
   located.value = resolved
 
   if (focused.value) {
-    targetYaw = nearestAngle(yawFor(markerLocal), yaw)
-    targetPitch = clamp(pitchFor(markerLocal), -PITCH_LIMIT, PITCH_LIMIT)
+    // 固定放大态下只有右侧 2/3 可见，要按屏幕投影反解角度，标记才落在面板中心
+    const aim = fixedZoomed
+      ? markerAimAngles()
+      : {
+          yaw: yawFor(markerLocal),
+          pitch: clamp(pitchFor(markerLocal), -PITCH_LIMIT, PITCH_LIMIT),
+        }
+    targetYaw = nearestAngle(aim.yaw, yaw)
+    targetPitch = aim.pitch
     tweenFromYaw = yaw
     tweenFromPitch = pitch
     tweenStart = performance.now()
@@ -1048,6 +1157,18 @@ function runBenchmark(): void {
   }
 }
 
+/**
+ * 页面落定后才显示矢量层：先按当前视角补画一帧，等这一帧真正提交后再淡入，
+ * 避免翻页回来时闪一下旧视角的边界。
+ */
+function revealOverlay(): void {
+  if (!globeOverlay || !active.value || turning.value) return
+  draw(performance.now())
+  requestAnimationFrame(() => {
+    if (globeOverlay && active.value && !turning.value) overlayShown.value = true
+  })
+}
+
 /** 矢量层（国界、标注、飞行线）单独异步加载，首屏不需要 */
 function scheduleOverlay(): void {
   if (globeOverlay || overlayLoading || !wide.matches) return
@@ -1068,7 +1189,7 @@ async function loadOverlay(): Promise<void> {
     if (!element) return
     globeOverlay = createGlobeOverlay(element)
     syncOverlaySize()
-    draw(performance.now())
+    revealOverlay()
   } catch {
     // 矢量层加载失败只是少一层标注，不影响地球本身
   } finally {
@@ -1140,20 +1261,18 @@ function onWindowResize(): void {
   }
 
   const element = stage.value
-  if (focused.value && element) {
-    element.classList.add('is-resizing')
-    const geometry = focusGeometry()
-    // 按钮预设的缩放跟着窗口走；手动缩放的视角只做边界修正
-    if (geometry && Math.abs(zoomLevel - geometry.zoom) < 0.08) {
-      zoomLevel = geometry.zoom
-      panX = geometry.panX
-      panY = geometry.panY
-    } else {
-      clampPan()
-    }
+  if (fixedZoomed && element) {
+    // 窗口尺寸变化时直接跳到新布局；正在跑的缩放补间目标已失效，一并取消
+    viewTween = null
+    const previousOffset = visibleCenterYawOffset()
+    const base = baseCenter()
+    const radius = (element.offsetWidth || 1) * BASE_RADIUS * 0.5 * MAX_ZOOM
+    zoomLevel = MAX_ZOOM
+    panX = window.innerWidth / 3 + radius - base.x
+    panY = window.innerHeight / 2 - base.y
     applyStage()
-    updateRenderScale()
-    requestAnimationFrame(() => element.classList.remove('is-resizing'))
+    // 窗口变化会改变球心位置，镜头跟着补偿，可见区域中心仍是原来的视点
+    yaw += visibleCenterYawOffset() - previousOffset
   }
   resize()
   syncOverlaySize()
@@ -1165,6 +1284,13 @@ watch(active, value => {
   // 离开封面页时退出聚焦，避免贴纸一直处于压暗状态
   if (!value && focused.value) toggleFocus()
   sync()
+})
+watch([active, turning], ([isActive, isTurning]) => {
+  if (!isActive || isTurning) {
+    overlayShown.value = false
+    return
+  }
+  revealOverlay()
 })
 watch(focused, value => {
   document.documentElement.classList.toggle('globe-focus', value)
@@ -1215,7 +1341,6 @@ onBeforeUnmount(() => {
   window.clearTimeout(benchmarkTimer)
   window.clearTimeout(lostTimer)
   window.clearTimeout(overlayTimer)
-  window.clearTimeout(zoomTimer)
   document.documentElement.classList.remove('globe-focus')
   locator?.abort()
   intersection?.disconnect()
@@ -1256,14 +1381,19 @@ onBeforeUnmount(() => {
     <div v-if="mode === 'none'" class="globe-fallback" aria-hidden="true" />
   </div>
 
-  <canvas ref="overlayCanvas" class="globe-overlay" aria-hidden="true" />
+  <canvas
+    ref="overlayCanvas"
+    class="globe-overlay"
+    :class="{ 'is-shown': overlayShown }"
+    aria-hidden="true"
+  />
 
   <div class="globe-caption" :class="{ 'is-focused': focused }">
     <span class="globe-place">
       <i aria-hidden="true" />
       {{ located ? `你在这里 · ${placeLabel}` : `位置 · ${placeLabel}` }}
     </span>
-    <button class="globe-action" type="button" :aria-pressed="focused" @click="toggleFocus">
+    <button class="globe-action" type="button" :aria-pressed="focused" @click="focusHere">
       {{ focused ? '回到全景' : located ? '放大到我这里' : '放大到中国' }}
     </button>
   </div>
