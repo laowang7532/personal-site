@@ -1,4 +1,85 @@
 <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <path d="M50 86C34 74 12 58 12 37c0-13 10-23 23-23 7 0 13 3 15 9 2-6 8-9 15-9 13 0 23 10 23 23 0 21-22 37-38 49z" fill="#E88A7D" stroke="#F2EFE9" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M27 28c-6 2-9 7-9 13" stroke="#F2EFE9" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+  <defs>
+    <linearGradient id="heartBody2" x1="24" y1="16" x2="78" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FCE4E8"/>
+      <stop offset=".44" stop-color="#F4B2BF"/>
+      <stop offset="1" stop-color="#DC8094"/>
+    </linearGradient>
+    <radialGradient id="heartGloss2" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#FFF7F6" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#FFF7F6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="heartShade2" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#C5667B" stop-opacity=".5"/>
+      <stop offset=".62" stop-color="#C5667B" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#C5667B" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="heartClip2">
+      <path
+        d="M50 88C36.6 77.2 13 59.4 13 39.5 13 24.9 24.7 14 37.2 14c6.7 0 10.9 3.3 12.8 7.8C51.9 17.3 56.1 14 62.8 14 75.3 14 87 24.9 87 39.5 87 59.4 63.4 77.2 50 88Z"
+      />
+    </clipPath>
+  </defs>
+
+  <path
+    d="M50 88C36.6 77.2 13 59.4 13 39.5 13 24.9 24.7 14 37.2 14c6.7 0 10.9 3.3 12.8 7.8C51.9 17.3 56.1 14 62.8 14 75.3 14 87 24.9 87 39.5 87 59.4 63.4 77.2 50 88Z"
+    fill="url(#heartBody2)"
+  />
+
+  <g clip-path="url(#heartClip2)">
+    <ellipse cx="76" cy="78" rx="36" ry="32" fill="url(#heartShade2)" />
+    <ellipse
+      cx="36"
+      cy="32"
+      rx="24"
+      ry="17"
+      fill="url(#heartGloss2)"
+      transform="rotate(-22 36 32)"
+    />
+    <path
+      d="M20 46C24 30 36 20 50 18"
+      fill="none"
+      stroke="#FFF9F2"
+      stroke-width="2"
+      stroke-linecap="round"
+      opacity=".38"
+    />
+  </g>
+
+  <path
+    d="M50 88C36.6 77.2 13 59.4 13 39.5 13 24.9 24.7 14 37.2 14c6.7 0 10.9 3.3 12.8 7.8C51.9 17.3 56.1 14 62.8 14 75.3 14 87 24.9 87 39.5 87 59.4 63.4 77.2 50 88Z"
+    fill="none"
+    stroke="#FFF8F0"
+    stroke-width="5"
+    stroke-linejoin="round"
+  />
+
+  <g clip-path="url(#heartClip2)">
+    <path
+      d="M28 33c2-5.8 6.4-9.4 11.8-10.4"
+      fill="none"
+      stroke="#FFF9F2"
+      stroke-width="3.4"
+      stroke-linecap="round"
+      opacity=".9"
+    />
+    <path
+      d="M66 27c3.2 1.5 5.5 4 6.6 7"
+      fill="none"
+      stroke="#FCE7EA"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      opacity=".7"
+    />
+    <path
+      d="M50 84C39 74.6 18 58 18 39.5c0-11 7.8-18.8 16.9-18.8 6.3 0 9.9 3.3 11.9 7.2"
+      fill="none"
+      stroke="#FFF3E9"
+      stroke-width="1.1"
+      stroke-dasharray="2.2 4.4"
+      stroke-linecap="round"
+      opacity=".4"
+      transform="translate(50 50) scale(.86) translate(-50 -50)"
+    />
+  </g>
 </svg>

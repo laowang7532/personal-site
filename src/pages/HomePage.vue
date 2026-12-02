@@ -5,6 +5,7 @@ import ContactSection from '@/components/ContactSection.vue'
 import CursorDot from '@/components/CursorDot.vue'
 import DeckRail from '@/components/DeckRail.vue'
 import HeroSection from '@/components/HeroSection.vue'
+import MusicPlayer from '@/components/MusicPlayer.vue'
 import PageLoader from '@/components/PageLoader.vue'
 import PhotoWall from '@/components/PhotoWall.vue'
 import PostList from '@/components/PostList.vue'
@@ -105,5 +106,6 @@ onBeforeUnmount(disposeDeck)
     {{ pages[activeIndex]?.label }}，第 {{ activeIndex + 1 }} 页，共 {{ pages.length }} 页
   </p>
 
+  <MusicPlayer />
   <StickerLayer />
 </template>

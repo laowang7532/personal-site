@@ -2,6 +2,16 @@
 import { useTheme } from '@/composables/useTheme'
 
 const { theme, toggleTheme } = useTheme()
+
+/** 以按钮中心为圆心扩散；键盘触发时 clientX/Y 为 0，因此不能用事件坐标 */
+function onToggle(event: MouseEvent): void {
+  const rect = (event.currentTarget as HTMLElement | null)?.getBoundingClientRect()
+  if (!rect) {
+    toggleTheme()
+    return
+  }
+  toggleTheme({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
+}
 </script>
 
 <template>
@@ -10,7 +20,7 @@ const { theme, toggleTheme } = useTheme()
     type="button"
     :aria-label="theme === 'light' ? '切换到深色主题' : '切换到浅色主题'"
     :title="theme === 'light' ? '切换到深色主题' : '切换到浅色主题'"
-    @click="toggleTheme"
+    @click="onToggle"
   >
     <!-- 图标显示目标主题：深色时是太阳，浅色时是月亮 -->
     <svg v-if="theme === 'light'" viewBox="0 0 24 24" fill="none" aria-hidden="true">

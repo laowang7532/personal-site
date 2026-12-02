@@ -253,11 +253,16 @@ export function studioPlugin(root: string): Plugin {
                 if (src && !src.startsWith('/assets/photos/')) {
                   throw new Error('照片地址必须以 /assets/photos/ 开头')
                 }
+                const width = Number(entry.width)
+                const height = Number(entry.height)
                 return {
                   slot: String(entry.slot ?? ''),
                   caption: String(entry.caption ?? ''),
                   src,
                   alt: String(entry.alt ?? ''),
+                  createdAt: entry.createdAt ? String(entry.createdAt) : null,
+                  width: Number.isFinite(width) && width > 0 ? width : null,
+                  height: Number.isFinite(height) && height > 0 ? height : null,
                 }
               })
               await writeAtomic(photosFile, `${JSON.stringify(photos, null, 2)}\n`)
@@ -285,8 +290,8 @@ export function studioPlugin(root: string): Plugin {
 
             await fs.mkdir(photoOutDir, { recursive: true })
             const hash = createHash('sha256').update(buffer).digest('hex').slice(0, 8)
-            const date = new Date().toISOString().slice(0, 10)
-            const name = `${date}-${hash}.webp`
+            const createdAt = new Date().toISOString()
+            const name = `${createdAt.slice(0, 10)}-${hash}.webp`
             const file = join(photoOutDir, name)
             try {
               await fs.access(file)
@@ -298,6 +303,7 @@ export function studioPlugin(root: string): Plugin {
               width: size.width,
               height: size.height,
               bytes: buffer.length,
+              createdAt,
             })
             return
           }

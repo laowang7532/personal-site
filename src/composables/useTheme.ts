@@ -45,14 +45,77 @@ export function applyTheme(next: Theme): void {
   syncMeta(next)
 }
 
-export function toggleTheme(): void {
-  const next = theme.value === 'light' ? 'dark' : 'light'
-  applyTheme(next)
+function persist(next: Theme): void {
   try {
     localStorage.setItem(STORAGE_KEY, next)
   } catch {
     // 隐私模式只影响记忆，不影响本次切换
   }
+}
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (callback: () => void | Promise<void>) => {
+    ready: Promise<void>
+    finished: Promise<void>
+  }
+}
+
+/**
+ * 主题切换：新主题像涟漪一样从按钮中心铺满整个页面。
+ * 优先用同文档 View Transition（合成器绘制，不卡主线程）；
+ * 浏览器不支持或开了减弱动效时退化为瞬间切换。
+ */
+export function toggleTheme(origin?: { x: number; y: number }): void {
+  const next = theme.value === 'light' ? 'dark' : 'light'
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const startViewTransition = (document as ViewTransitionDocument).startViewTransition
+
+  if (!startViewTransition || reduce) {
+    applyTheme(next)
+    persist(next)
+    return
+  }
+
+  const point = origin ?? {
+    x: window.innerWidth / 2,
+    y: window.innerHeight / 2,
+  }
+  const radius = Math.hypot(
+    Math.max(point.x, window.innerWidth - point.x),
+    Math.max(point.y, window.innerHeight - point.y),
+  )
+
+  const root = document.documentElement
+  root.classList.add('theme-switching')
+
+  const transition = startViewTransition.call(document, () => {
+    applyTheme(next)
+    persist(next)
+  })
+
+  transition.ready
+    .then(() => {
+      root.animate(
+        {
+          clipPath: [
+            `circle(0px at ${point.x}px ${point.y}px)`,
+            `circle(${Math.ceil(radius)}px at ${point.x}px ${point.y}px)`,
+          ],
+        },
+        {
+          duration: 640,
+          easing: 'cubic-bezier(.45,.05,.2,1)',
+          pseudoElement: '::view-transition-new(root)',
+        },
+      )
+    })
+    .catch(() => {
+      // 过渡被浏览器取消时主题已经切换，忽略即可
+    })
+
+  transition.finished
+    .catch(() => undefined)
+    .finally(() => root.classList.remove('theme-switching'))
 }
 
 export function useTheme() {

@@ -253,6 +253,8 @@ interface TravelStop {
   dy: number
   align: 'left' | 'right'
   priority: number
+  /** 家乡级别的强调：圆点更大、带一圈柔光 */
+  warm?: boolean
 }
 
 const TRAVEL_STOPS: TravelStop[] = [
@@ -275,16 +277,22 @@ const TRAVEL_STOPS: TravelStop[] = [
     dy: -26,
     align: 'right',
     priority: 1,
+    warm: true,
   },
   ...travel.visited.map(stop => {
     const key = String(stop.order)
+    const note = stop.note ?? ''
+    const warm = note !== ''
     if (stop.short === '黄岛') {
-      return { key, name: stop.short, note: '', point: lonLatToLocal(stop.lat, stop.lon), dx: 9, dy: 14, align: 'left' as const, priority: 2 }
+      return { key, name: stop.short, note, point: lonLatToLocal(stop.lat, stop.lon), dx: 9, dy: 14, align: 'left' as const, priority: 2, warm }
+    }
+    if (stop.short === '四平') {
+      return { key, name: stop.short, note, point: lonLatToLocal(stop.lat, stop.lon), dx: 9, dy: -15, align: 'left' as const, priority: 2, warm }
     }
     if (stop.lon < 118) {
-      return { key, name: stop.short, note: '', point: lonLatToLocal(stop.lat, stop.lon), dx: -9, dy: 0, align: 'right' as const, priority: 2 }
+      return { key, name: stop.short, note, point: lonLatToLocal(stop.lat, stop.lon), dx: -9, dy: 0, align: 'right' as const, priority: 2, warm }
     }
-    return { key, name: stop.short, note: '', point: lonLatToLocal(stop.lat, stop.lon), dx: 9, dy: 0, align: 'left' as const, priority: 2 }
+    return { key, name: stop.short, note, point: lonLatToLocal(stop.lat, stop.lon), dx: 9, dy: 0, align: 'left' as const, priority: 2, warm }
   }),
 ]
 
@@ -565,7 +573,7 @@ function drawTravelDots(ctx: CanvasRenderingContext2D, frame: Frame): void {
     const at = labelVisible(frame, stop.point, 12)
     if (!at) continue
     const base = stop.key === 'base'
-    const home = stop.key === 'home'
+    const warm = base || stop.warm
 
     if (base) {
       ctx.beginPath()
@@ -575,11 +583,11 @@ function drawTravelDots(ctx: CanvasRenderingContext2D, frame: Frame): void {
     }
 
     ctx.beginPath()
-    ctx.arc(at.x, at.y, (base ? 3.1 : home ? 2.7 : 2.1) * frame.scale, 0, TAU)
-    ctx.fillStyle = base ? '#ff7a2f' : home ? '#ffd9b8' : '#ffb27a'
+    ctx.arc(at.x, at.y, (base ? 3.1 : warm ? 2.7 : 2.1) * frame.scale, 0, TAU)
+    ctx.fillStyle = base ? '#ff7a2f' : warm ? '#ffd9b8' : '#ffb27a'
     ctx.fill()
 
-    if (base || home) {
+    if (warm) {
       ctx.beginPath()
       ctx.arc(at.x, at.y, (base ? 4.6 : 4) * frame.scale, 0, TAU)
       ctx.strokeStyle = base ? 'rgba(255, 154, 84, 0.8)' : 'rgba(255, 217, 184, 0.65)'
@@ -719,8 +727,8 @@ function drawLabels(ctx: CanvasRenderingContext2D, frame: Frame): void {
     for (const city of CITIES) {
       const alpha = city.rank === 0 ? capitalAlpha : cityAlpha
       if (alpha <= 0.02) continue
-      // 黄岛、诸城、青岛已有旅行标签，避免同名重复
-      if (city.rank === 0 && TRAVEL_STOPS.some(stop => stop.name === city.name)) continue
+      // 黄岛、诸城、青岛、四平已有旅行标签，避免同名重复
+      if (TRAVEL_STOPS.some(stop => stop.name === city.name)) continue
       const at = labelVisible(frame, city.point, 24)
       if (!at) continue
       jobs.push({

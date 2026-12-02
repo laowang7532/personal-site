@@ -1,29 +1,26 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useDeck } from '@/composables/useDeck'
+import { useMusic } from '@/composables/useMusic'
+import { useStickerScene, type SceneView } from '@/composables/useStickerScene'
 import {
-  pickRabbits,
-  rabbitSlots,
-  stickerDefs,
-  stickerRerollKey,
+  decorDefs,
+  musicSticker,
   stickersEnabled as enabled,
   useStickerDrag,
-  type RabbitArtwork,
+  type StickerArt,
   type StickerDef,
 } from '@/composables/useStickers'
 
 const drag = useStickerDrag()
+const { activeId } = useDeck()
+const { onScreen, tearing, isTearing, isBursting, updatePosition, finishTear } =
+  useStickerScene()
+const { playing: musicPlaying, playerVisible: musicPlayerVisible, togglePlayer } = useMusic()
+
 const layer = ref<HTMLElement | null>(null)
 
-/** 每次刷新随机抽三只兔子；开关按钮时再换一批。 */
-const rabbits = ref<RabbitArtwork[]>(pickRabbits(rabbitSlots.length))
-const rabbitEpoch = ref(0)
-
-const rabbitDefs = computed<StickerDef[]>(() =>
-  rabbitSlots.map((slot, index) => ({ ...slot, image: rabbits.value[index]?.src })),
-)
-
-const card = ref<HTMLElement | null>(null)
-const preview = ref<{ rabbit: RabbitArtwork; slot: number } | null>(null)
+const preview = ref<{ art: StickerArt } | null>(null)
 const previewPinned = ref(false)
 const flipped = ref(false)
 let closeTimer = 0
@@ -40,7 +37,7 @@ const typing = ref(false)
 let typeTimer = 0
 
 const typedDesc = computed(() =>
-  Array.from(preview.value?.rabbit.desc ?? '')
+  Array.from(preview.value?.art.desc ?? '')
     .slice(0, typedCount.value)
     .join(''),
 )
@@ -67,7 +64,7 @@ function startTyping(): void {
   stopTyping()
   typedCount.value = 0
 
-  const chars = Array.from(preview.value?.rabbit.desc ?? '')
+  const chars = Array.from(preview.value?.art.desc ?? '')
   if (!chars.length) return
 
   if (reduce) {
@@ -84,7 +81,24 @@ watch(flipped, value => {
   else stopTyping()
 })
 
-function stickerStyle(def: StickerDef, index = 0): Record<string, string | number | undefined> {
+function managedStyle(view: SceneView, index: number): Record<string, string> {
+  return {
+    '--sticker-size': `${view.size}px`,
+    '--sticker-rot': `${view.rot}deg`,
+    left: `calc(${(view.x * 100).toFixed(3)}% - ${(view.x * view.size).toFixed(2)}px)`,
+    top: `calc(${(view.y * 100).toFixed(3)}% - ${(view.y * view.size).toFixed(2)}px)`,
+    '--sticker-delay': `${index * 70}ms`,
+  }
+}
+
+function musicStyle(): Record<string, string> {
+  return {
+    '--sticker-size': `${musicSticker.size}px`,
+    '--sticker-rot': `${musicSticker.rot}deg`,
+  }
+}
+
+function decorStyle(def: StickerDef, index: number): Record<string, string | number | undefined> {
   const style: Record<string, string | number | undefined> = {
     transform: `rotate(${def.rot}deg)`,
     '--sticker-delay': `${index * 70}ms`,
@@ -99,6 +113,25 @@ function stickerStyle(def: StickerDef, index = 0): Record<string, string | numbe
   return style
 }
 
+function startManaged(event: PointerEvent, view: SceneView): void {
+  drag.start(event, { rot: view.rot }, { onEnd: result => updatePosition(view.itemId, result) })
+}
+
+function startMusic(event: PointerEvent): void {
+  drag.start(event, { rot: musicSticker.rot }, { onTap: togglePlayer })
+}
+
+function onMusicKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  togglePlayer()
+}
+
+function onTearEnd(event: AnimationEvent, itemId: string): void {
+  if (event.animationName !== 'sticker-tear') return
+  finishTear(itemId)
+}
+
 function resetTilt(element: HTMLElement | null): void {
   if (!element) return
   element.style.setProperty('--tilt-x', '0deg')
@@ -107,25 +140,25 @@ function resetTilt(element: HTMLElement | null): void {
   element.style.setProperty('--glow-y', '30%')
 }
 
-function setPreview(rabbit: RabbitArtwork, slot: number): void {
-  if (preview.value?.rabbit.src !== rabbit.src) {
+function setPreview(art: StickerArt): void {
+  if (preview.value?.art.id !== art.id) {
     flipped.value = false
     resetTilt(card.value)
   }
-  preview.value = { rabbit, slot }
+  preview.value = { art }
 }
 
-function openPreview(rabbit: RabbitArtwork, slot: number): void {
+function openPreview(art: StickerArt): void {
   window.clearTimeout(closeTimer)
-  setPreview(rabbit, slot)
+  setPreview(art)
   previewPinned.value = true
 }
 
-function hoverPreview(rabbit: RabbitArtwork, slot: number): void {
+function hoverPreview(art: StickerArt): void {
   // 刚按 Esc / 关闭按钮收起时，不要让仍停在按钮上的鼠标立刻又弹出来
   if (performance.now() < suppressHoverUntil) return
   window.clearTimeout(closeTimer)
-  setPreview(rabbit, slot)
+  setPreview(art)
 }
 
 function keepPreview(): void {
@@ -152,6 +185,8 @@ function flipPreview(): void {
   flipped.value = !flipped.value
 }
 
+const card = ref<HTMLElement | null>(null)
+
 function onCardMove(event: PointerEvent): void {
   if (!hoverCapable) return
   const element = event.currentTarget as HTMLElement
@@ -177,15 +212,12 @@ function wiggleTick(): void {
   if (!nodes?.length) return
 
   const target = nodes[Math.floor(Math.random() * nodes.length)]
-  if (!target || target.classList.contains('dragging')) return
+  if (!target || target.classList.contains('dragging') || target.classList.contains('is-tearing')) {
+    return
+  }
 
   target.classList.add('wiggle')
   window.setTimeout(() => target.classList.remove('wiggle'), 650)
-}
-
-function reroll(): void {
-  rabbits.value = pickRabbits(rabbitSlots.length)
-  rabbitEpoch.value += 1
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -206,12 +238,17 @@ watch(enabled, value => {
   }
 })
 
-// 顶栏开关每按一次就换一批兔子；关闭时也先备好下一批
-watch(stickerRerollKey, () => {
-  suppressHoverUntil = 0
-  closePreview()
-  reroll()
+// 贴纸被撕掉或收进抽屉时，预览卡也要一起收起
+watch(tearing, ids => {
+  if (preview.value && ids.includes(preview.value.art.id)) closePreview()
 })
+
+watch(
+  () => onScreen.value.map(entry => entry.itemId),
+  ids => {
+    if (preview.value && !ids.includes(preview.value.art.id)) closePreview()
+  },
+)
 
 onMounted(() => {
   if (!reduce) wiggleTimer = window.setInterval(wiggleTick, 4200)
@@ -227,56 +264,109 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-show="enabled" ref="layer" class="stickers">
+  <div
+    v-show="enabled"
+    ref="layer"
+    class="stickers"
+    :class="{ 'is-photos-page': activeId === 'photos' }"
+  >
     <div
-      v-for="(rabbit, index) in rabbits"
-      :key="`${rabbitEpoch}-${index}`"
-      class="sticker rabbit-sticker"
-      :class="`rabbit-slot-${index + 1}`"
-      :style="stickerStyle(rabbitDefs[index], index)"
-      @pointerdown="drag.start($event, rabbitDefs[index])"
+      v-for="(view, index) in onScreen"
+      :key="view.uid"
+      class="sticker managed-sticker"
+      :class="[
+        view.item.category === 'rabbit' ? 'rabbit-sticker' : `is-${view.item.category}`,
+        {
+          'is-tearing': isTearing(view.itemId),
+          'is-bursting': isBursting(view.uid),
+          'is-spawned': view.spawned,
+          'is-edge-right': view.x > 0.7,
+        },
+      ]"
+      :style="managedStyle(view, index)"
+      @pointerdown="startManaged($event, view)"
       @pointermove="drag.move($event)"
       @pointerup="drag.end()"
-      @pointercancel="drag.end()"
+      @pointercancel="drag.end(false)"
+      @animationend="onTearEnd($event, view.itemId)"
     >
-      <img class="sticker-image" :src="rabbit.src" alt="" draggable="false" />
-      <button
-        class="sticker-peek"
-        type="button"
-        :aria-label="`放大预览：${rabbit.label}`"
-        aria-haspopup="dialog"
-        :aria-expanded="preview?.slot === index"
-        @pointerdown.stop
-        @click.stop="openPreview(rabbit, index)"
-        @mouseenter="hoverPreview(rabbit, index)"
-        @mouseleave="scheduleHide()"
-        @focus="hoverPreview(rabbit, index)"
-        @blur="scheduleHide()"
-      >
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <circle cx="7" cy="7" r="4.1" stroke="currentColor" stroke-width="1.7" />
-          <path
-            d="m10.2 10.2 3.3 3.3"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-          />
-        </svg>
-      </button>
+      <span class="sticker-burst" aria-hidden="true" />
+
+      <div class="sticker-inner">
+        <img
+          v-if="view.item.image"
+          class="sticker-image"
+          :src="view.item.image"
+          alt=""
+          draggable="false"
+        />
+        <span v-else class="sticker-vector" v-html="view.item.svg" />
+
+        <span v-if="isTearing(view.itemId)" class="sticker-crease" aria-hidden="true" />
+
+        <button
+          v-if="view.item.category === 'rabbit'"
+          class="sticker-peek"
+          type="button"
+          :aria-label="`放大预览：${view.item.label}`"
+          aria-haspopup="dialog"
+          :aria-expanded="preview?.art.id === view.item.id"
+          @pointerdown.stop
+          @click.stop="openPreview(view.item)"
+          @mouseenter="hoverPreview(view.item)"
+          @mouseleave="scheduleHide()"
+          @focus="hoverPreview(view.item)"
+          @blur="scheduleHide()"
+        >
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.1" stroke="currentColor" stroke-width="1.7" />
+            <path
+              d="m10.2 10.2 3.3 3.3"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <span v-if="isTearing(view.itemId)" class="sticker-curl" aria-hidden="true" />
     </div>
 
     <div
-      v-for="(def, index) in stickerDefs"
+      class="sticker music-sticker"
+      :class="{ 'is-playing': musicPlaying, 'is-open': musicPlayerVisible }"
+      :style="musicStyle()"
+      role="button"
+      tabindex="0"
+      :aria-label="musicPlayerVisible ? '收起背景音乐播放器' : '打开背景音乐播放器'"
+      :title="musicPlayerVisible ? '收起音乐播放器' : '打开音乐播放器'"
+      @pointerdown="startMusic"
+      @pointermove="drag.move($event)"
+      @pointerup="drag.end()"
+      @pointercancel="drag.end(false)"
+      @keydown="onMusicKeydown"
+    >
+      <div class="sticker-inner">
+        <span class="sticker-vector" v-html="musicSticker.svg" />
+        <span class="music-sticker-dot" aria-hidden="true" />
+      </div>
+    </div>
+
+    <div
+      v-for="(def, index) in decorDefs"
       :key="`vector-${index}`"
-      class="sticker"
+      class="sticker decor-sticker"
       :class="[def.small ? 'small' : '', def.kind ? `is-${def.kind}` : '']"
-      :style="stickerStyle(def)"
+      :style="decorStyle(def, index)"
       @pointerdown="drag.start($event, def)"
       @pointermove="drag.move($event)"
       @pointerup="drag.end()"
-      @pointercancel="drag.end()"
+      @pointercancel="drag.end(false)"
     >
-      <span class="sticker-vector" v-html="def.svg" />
+      <div class="sticker-inner">
+        <span class="sticker-vector" v-html="def.svg" />
+      </div>
     </div>
   </div>
 
@@ -302,7 +392,7 @@ onBeforeUnmount(() => {
         :class="{ 'is-flipped': flipped }"
         role="dialog"
         aria-modal="false"
-        :aria-label="`贴纸预览：${preview.rabbit.label}`"
+        :aria-label="`贴纸预览：${preview.art.label}`"
         @mouseenter="keepPreview"
         @mouseleave="onCardLeave"
         @pointermove="onCardMove"
@@ -328,16 +418,16 @@ onBeforeUnmount(() => {
           <div class="sticker-preview-face sticker-preview-front" :inert="flipped">
             <div class="sticker-preview-art" title="翻面看日期" @click="flipPreview">
               <img
-                :src="preview.rabbit.src"
-                :alt="`手绘兔子贴纸：${preview.rabbit.label}`"
+                :src="preview.art.image"
+                :alt="`手绘兔子贴纸：${preview.art.label}`"
                 draggable="false"
               />
             </div>
 
-            <figcaption class="sticker-preview-meta">
-              <span class="sticker-preview-label">{{ preview.rabbit.label }}</span>
+            <div class="sticker-preview-meta">
+              <span class="sticker-preview-label">{{ preview.art.label }}</span>
               <span class="sticker-preview-side">
-                <span class="sticker-preview-latin">{{ preview.rabbit.latin }}</span>
+                <span class="sticker-preview-latin">{{ preview.art.latin }}</span>
                 <button
                   class="sticker-preview-flip"
                   type="button"
@@ -363,7 +453,7 @@ onBeforeUnmount(() => {
                   <span>翻面</span>
                 </button>
               </span>
-            </figcaption>
+            </div>
           </div>
 
           <div
@@ -372,22 +462,22 @@ onBeforeUnmount(() => {
             @click="flipPreview"
           >
             <span class="sticker-back-kicker">DRAWN ON</span>
-            <span v-if="preview.rabbit.date" class="sticker-back-date">
-              {{ preview.rabbit.date }}
+            <span v-if="preview.art.date" class="sticker-back-date">
+              {{ preview.art.date }}
             </span>
             <span v-else class="sticker-back-empty">日期待补充</span>
             <span class="sticker-back-rule" />
             <p class="sticker-back-desc">
-              <span class="sr-only">{{ preview.rabbit.desc }}</span>
+              <span class="sr-only">{{ preview.art.desc }}</span>
               <span class="sticker-back-desc-ghost" aria-hidden="true">
-                {{ preview.rabbit.desc }}
+                {{ preview.art.desc }}
               </span>
               <span class="sticker-back-desc-typed" aria-hidden="true"
                 >{{ typedDesc }}<i v-if="typing" class="sticker-back-caret"
               /></span>
             </p>
             <span class="sticker-back-label">
-              {{ preview.rabbit.label }} · {{ preview.rabbit.latin }}
+              {{ preview.art.label }} · {{ preview.art.latin }}
             </span>
             <button
               class="sticker-preview-flip is-back"

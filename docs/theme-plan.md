@@ -311,7 +311,7 @@ window.addEventListener('pageshow', event => {
 
 - 核心方案：**即时切换**，不做全站颜色过渡，避免大面积 `transition` 带来的卡顿与误触发；
 - 可选增强：用 `document.startViewTransition` 做一次 240ms 的圆形揭示 / 交叉淡入，检测 API 与
-  `prefers-reduced-motion`，不支持就即时切换；
+  `prefers-reduced-motion`，不支持就即时切换（2026-11-30 已落地为按钮扩散涟漪，见 15.5）；
 - 不允许用 `html.theme-anim * { transition: ... }` 这种全量选择器，它会让翻页、贴纸拖拽也产生额外过渡。
 
 ## 6. 防闪烁与入口注入
@@ -622,3 +622,20 @@ watch(theme, () => {
 控制「01」描边，浅色导轨说明与横线略提亮。复检结果：构建通过，JS gzip 53.04 KB、
 CSS gzip 10.57 KB；深浅两套首页五个翻页、文章页截图在
 `notes/snapshots/theme-check-refine/`（仅本地、gitignored）。
+
+### 15.5 主题涟漪（2026-11-30）
+
+作者要求切换主题时，变化从按钮「放大到整个页面」。5.4 里的可选增强现已落地：
+
+- `useTheme.toggleTheme(origin)` 接收 `ThemeToggle` 计算出的按钮中心。支持
+  `document.startViewTransition` 时，在回调里应用并持久化新主题；新快照就绪后
+  （`transition.ready`）对 `::view-transition-new(root)` 执行 WAAPI：
+  `clip-path: circle(0px at x y) → circle(Rpx at x y)`，640ms，
+  `cubic-bezier(.45,.05,.2,1)`，R 为按钮中心到视口最远角的距离。
+- `html.theme-switching` 在切换期间关闭新旧快照的默认动画、`mix-blend-mode` 与
+  z-index 覆盖（见 `theme.css`），避免与 `base.css` 的跨页转场规则冲突；`finished`
+  后移除该类。异常路径统一 `catch`，动画失败不影响主题已经切换。
+- 不支持 View Transitions 或 `prefers-reduced-motion` 时退回即时切换，不报错。
+- 验证：1440×900 下点击按钮后 160ms 截图可见浅色圆从右上角按钮向外推进，340ms
+  覆盖全屏；`theme-switching` 类在动画结束后移除；浅色 / 深色状态与 localStorage
+  正常。首屏 JS gzip 79.1 KB、CSS gzip 18.3 KB（含贴纸盒、照片墙、音乐播放器与贴纸波纹 / 卷边动效）。

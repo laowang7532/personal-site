@@ -2,9 +2,10 @@
   "home": { "name": "潍坊诸城", "short": "诸城", "lat": 35.997, "lon": 119.403 },
   "base": { "name": "山东青岛", "short": "青岛", "lat": 36.067, "lon": 120.383 },
   "visited": [
-    { "name": "山东泰安", "short": "泰安", "lat": 36.2, "lon": 117.088, "order": 1 },
-    { "name": "深圳", "short": "深圳", "lat": 22.543, "lon": 114.058, "order": 2 },
-    { "name": "山东黄岛", "short": "黄岛", "lat": 35.96, "lon": 120.18, "order": 3 }
+    { "name": "山东泰安", "short": "泰安", "lat": 36.2, "lon": 117.088, "order": 1, "note": "" },
+    { "name": "深圳", "short": "深圳", "lat": 22.543, "lon": 114.058, "order": 2, "note": "" },
+    { "name": "山东黄岛", "short": "黄岛", "lat": 35.96, "lon": 120.18, "order": 3, "note": "" },
+    { "name": "吉林四平", "short": "四平", "lat": 43.166, "lon": 124.35, "order": 4, "note": "♥️" }
   ],
   "connect": "hub"
 }

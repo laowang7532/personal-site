@@ -1,5 +1,4 @@
 const API = '/__studio/api'
-const SLOTS = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']
 
 const state = {
   tab: 'posts',
@@ -246,45 +245,27 @@ async function genEntries() {
 
 /* ---------------- 照片 ---------------- */
 
-function renderPhotos() {
-  const slots = SLOTS.map(slot => {
-    const index = state.photos.findIndex(photo => photo.slot === slot)
-    const entry = index >= 0 ? state.photos[index] : null
-    const options = state.photos
-      .map((photo, photoIndex) =>
-        photo.src
-          ? `<option value="${photoIndex}" ${photoIndex === index ? 'selected' : ''}>${esc(
-              photo.caption || photo.src,
-            )}</option>`
-          : '',
-      )
-      .join('')
-    return `<article class="slot-card">
-      <div class="thumb ${entry?.src ? '' : 'is-empty'}" ${
-        entry?.src ? `style="background-image:url('${esc(entry.src)}')"` : ''
-      }>${entry?.src ? '' : '待选择'}</div>
-      <div class="slot-head"><span class="slot-name">${slot.toUpperCase()}</span><span class="src">${
-        entry?.src ? '已放置' : '空'
-      }</span></div>
-      <select data-slot-select="${slot}">
-        <option value="">不展示</option>
-        ${options}
-      </select>
-    </article>`
-  }).join('')
+function photoDate(photo) {
+  const raw = String(photo.createdAt || '')
+  const matched = raw.match(/^\d{4}-\d{2}-\d{2}/) || String(photo.src || '').match(/(\d{4}-\d{2}-\d{2})/)
+  return matched ? matched[0].replaceAll('-', '.') : '未知日期'
+}
 
+function renderPhotos() {
   const library = state.photos
     .map((photo, index) =>
       photo.src
         ? `<article class="photo-card" data-index="${index}">
             <div class="thumb" style="background-image:url('${esc(photo.src)}')"></div>
+            <span class="src photo-date">${esc(photoDate(photo))} · ${
+              photo.width && photo.height ? `${photo.width}×${photo.height}` : '尺寸未知'
+            }</span>
             <label>说明<input data-photo-field="caption" value="${esc(photo.caption)}" /></label>
             <label>替代文字<input data-photo-field="alt" value="${esc(photo.alt || '')}" /></label>
             <div class="card-foot">
               <span class="src">${esc(photo.src)}</span>
               <button type="button" class="btn ghost small" data-action="remove-photo" data-index="${index}">移除</button>
             </div>
-            ${photo.slot ? `<span class="slot-badge">照片墙 ${esc(photo.slot.toUpperCase())}</span>` : ''}
           </article>`
         : '',
     )
@@ -303,8 +284,7 @@ function renderPhotos() {
         <button type="button" class="btn" data-action="save-photos">保存照片数据</button>
       </div>
     </div>
-    <p class="hint">上传时浏览器会转成 WebP（长边 ≤1600px），再选择放进哪个格子；原图不会被上传。</p>
-    <div class="slots">${slots}</div>
+    <p class="hint">上传时浏览器会转成 WebP（长边 ≤1600px）。所有照片会按上传时间自动出现在首页瀑布流，点击可以看大图；说明会显示在大图下方，也可以用来搜索。</p>
     <div class="panel-head sub-head"><h2>照片库</h2><span class="src">${state.photos.filter(photo => photo.src).length} 张</span></div>
     <div class="photo-grid">${library || '<div class="empty">还没有照片，先上传一张。</div>'}</div>
   </div>`
@@ -371,6 +351,9 @@ async function uploadPhotos(files) {
           caption: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
           src: result.src,
           alt: '',
+          createdAt: result.createdAt || new Date().toISOString(),
+          width: result.width || null,
+          height: result.height || null,
         })
         done += 1
       } catch (error) {
@@ -379,7 +362,7 @@ async function uploadPhotos(files) {
     }
     if (done) {
       await savePhotos(true)
-      toast(`已上传 ${done} 张，选择格子后会出现在首页照片墙`)
+      toast(`已上传 ${done} 张，会按上传时间出现在首页照片墙`)
     }
   } finally {
     state.uploading = false
@@ -393,6 +376,9 @@ async function savePhotos(silent = false) {
     caption: photo.caption || '',
     src: photo.src || null,
     alt: photo.alt || '',
+    createdAt: photo.createdAt || null,
+    width: photo.width || null,
+    height: photo.height || null,
   }))
   try {
     await api('/photos', {
@@ -559,16 +545,6 @@ document.addEventListener('change', event => {
   if (element.id === 'photo-input') {
     void uploadPhotos([...element.files])
     element.value = ''
-    return
-  }
-  if (element.dataset?.slotSelect) {
-    const slot = element.dataset.slotSelect
-    const index = element.value === '' ? -1 : Number(element.value)
-    state.photos.forEach(photo => {
-      if (photo.slot === slot) photo.slot = ''
-    })
-    if (index >= 0 && state.photos[index]) state.photos[index].slot = slot
-    render()
   }
 })
 

@@ -1,11 +1,99 @@
 <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <g stroke="#F2EFE9" stroke-width="9" stroke-linecap="round">
-    <path d="M45 68V26M83 60V18"/>
+  <defs>
+    <linearGradient id="noteBody2" x1="30" y1="18" x2="72" y2="84" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8B77F"/>
+      <stop offset=".52" stop-color="#F08A57"/>
+      <stop offset="1" stop-color="#DD5F3D"/>
+    </linearGradient>
+    <linearGradient id="noteBeam2" x1="44" y1="20" x2="81" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6AC74"/>
+      <stop offset="1" stop-color="#E97449"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 音波：从音符右侧向外扩散 -->
+  <g fill="none" stroke-linecap="round">
+    <g class="ms-wave ms-wave-1">
+      <path d="M85 41c3.2 6.5 3.2 15 0 21.5" stroke="#FFF9F0" stroke-width="7" />
+      <path d="M85 41c3.2 6.5 3.2 15 0 21.5" stroke="#E8754A" stroke-width="3" />
+    </g>
+    <g class="ms-wave ms-wave-2">
+      <path d="M89 34c5 9 5 26 0 35" stroke="#FFF9F0" stroke-width="7" />
+      <path d="M89 34c5 9 5 26 0 35" stroke="#E8754A" stroke-width="3" />
+    </g>
+    <g class="ms-wave ms-wave-3">
+      <path d="M91 28c5.5 12 5.5 36 0 48" stroke="#FFF9F0" stroke-width="6.5" />
+      <path d="M91 28c5.5 12 5.5 36 0 48" stroke="#E8754A" stroke-width="2.8" />
+    </g>
   </g>
-  <g stroke="#3FB950" stroke-width="5" stroke-linecap="round">
-    <path d="M45 68V26M83 60V18"/>
+
+  <path
+    class="ms-spark ms-spark-1"
+    d="M22 15c1.5 4.8 2.9 6.2 7.6 7.6-4.7 1.4-6.1 2.8-7.6 7.6-1.5-4.8-2.9-6.2-7.6-7.6 4.7-1.4 6.1-2.8 7.6-7.6Z"
+    fill="#FFD9A6"
+  />
+  <path
+    class="ms-spark ms-spark-2"
+    d="M86 79c.9 2.9 1.7 3.7 4.6 4.6-2.9.9-3.7 1.7-4.6 4.6-.9-2.9-1.7-3.7-4.6-4.6 2.9-.9 3.7-1.7 4.6-4.6Z"
+    fill="#FFE3BC"
+  />
+
+  <g class="ms-notes">
+    <!-- 符干 -->
+    <path
+      d="M46 72V26M76 64V18"
+      fill="none"
+      stroke="#FFF9F0"
+      stroke-width="12"
+      stroke-linecap="round"
+    />
+    <path
+      d="M46 72V26M76 64V18"
+      fill="none"
+      stroke="url(#noteBody2)"
+      stroke-width="6"
+      stroke-linecap="round"
+    />
+
+    <!-- 符杠 -->
+    <path
+      d="M44.5 20.5 78.5 12l2.5 10.5-34 8.5Z"
+      fill="url(#noteBeam2)"
+      stroke="#FFF9F0"
+      stroke-width="4"
+      stroke-linejoin="round"
+    />
+
+    <!-- 符头 -->
+    <ellipse
+      cx="37"
+      cy="76"
+      rx="10.5"
+      ry="7.8"
+      fill="url(#noteBody2)"
+      stroke="#FFF9F0"
+      stroke-width="4.5"
+      transform="rotate(-18 37 76)"
+    />
+    <ellipse
+      cx="67"
+      cy="68"
+      rx="10.5"
+      ry="7.8"
+      fill="url(#noteBody2)"
+      stroke="#FFF9F0"
+      stroke-width="4.5"
+      transform="rotate(-18 67 68)"
+    />
+
+    <!-- 高光 -->
+    <path
+      d="M29.5 72.5c2-1.8 4.4-3.1 7-3.6M59.5 64.5c2-1.8 4.4-3.1 7-3.6"
+      fill="none"
+      stroke="#FFE8D2"
+      stroke-width="2.1"
+      stroke-linecap="round"
+      opacity=".9"
+    />
   </g>
-  <path d="M45 26l38-8v12l-38 8z" fill="#3FB950" stroke="#F2EFE9" stroke-width="3" stroke-linejoin="round"/>
-  <ellipse cx="36" cy="70" rx="13" ry="9" transform="rotate(-20 36 70)" fill="#3FB950" stroke="#F2EFE9" stroke-width="3"/>
-  <ellipse cx="74" cy="62" rx="13" ry="9" transform="rotate(-20 74 62)" fill="#3FB950" stroke="#F2EFE9" stroke-width="3"/>
 </svg>

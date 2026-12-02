@@ -4,6 +4,22 @@
    无法通过变量切换的差异。
    ============================================================ */
 
+/* 主题涟漪：新主题快照保持原样，由 JS 用 clip-path 从按钮中心展开。
+   同文档 View Transition 也会命中 base.css 里的跨页淡入规则，这里必须显式关掉。 */
+html.theme-switching::view-transition-old(root),
+html.theme-switching::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-switching::view-transition-new(root) {
+  z-index: 1;
+}
+
+html.theme-switching::view-transition-old(root) {
+  z-index: 0;
+}
+
 /* difference 在浅底上会把深色字反成浅色，浅色主题改回普通叠色 */
 html[data-theme='light'] .topbar {
   color: var(--ink);

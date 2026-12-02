@@ -537,6 +537,11 @@ button:disabled {
   white-space: nowrap;
 }
 
+.photo-card .photo-date {
+  margin-top: -4px;
+  color: var(--ink-2);
+}
+
 .cards-editor {
   padding: 13px;
   border: 1px solid var(--line-soft);

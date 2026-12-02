@@ -31,4 +31,8 @@ export interface PhotoEntry {
   caption: string
   src?: string | null
   alt?: string
+  /** 上传时间（ISO 字符串）；老照片可能没有，前端会尝试从文件名解析 */
+  createdAt?: string | null
+  width?: number | null
+  height?: number | null
 }

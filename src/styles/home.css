@@ -564,6 +564,11 @@ body.deck-mode {
   background: var(--line);
 }
 
+/* 照片大图打开时锁住背后的翻页滚动 */
+html.photo-lightbox-open .deck-scroll {
+  overflow: hidden;
+}
+
 /* 每一页都有自己的留白，标题不压顶栏 */
 .deck-page .section {
   padding-top: clamp(96px, 13vh, 128px);
@@ -1155,118 +1160,6 @@ html.globe-focus .marquee {
   background: var(--bg-hover);
 }
 
-/* ---------------- 照片墙 ---------------- */
-.tile {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--line-soft);
-  border-radius: 14px;
-  cursor: pointer;
-}
-
-.tile .ph {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  transition:
-    transform 0.7s var(--ease),
-    filter 0.5s;
-}
-
-.tile .ph::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
-  opacity: 0.12;
-  mix-blend-mode: overlay;
-}
-
-.tile figcaption {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 26px 14px 12px;
-  font-size: 12.5px;
-  color: var(--ink);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
-  transform: translateY(8px);
-  opacity: 0;
-  transition:
-    opacity 0.35s,
-    transform 0.35s var(--ease);
-}
-
-.tile:hover .ph {
-  transform: scale(1.08);
-}
-
-.tile:hover figcaption {
-  opacity: 1;
-  transform: none;
-}
-
-.t1 {
-  grid-column: span 2;
-  grid-row: span 2;
-}
-.t2 {
-  grid-column: span 1;
-  grid-row: span 1;
-}
-.t3 {
-  grid-column: span 1;
-  grid-row: span 2;
-}
-.t4 {
-  grid-column: span 1;
-  grid-row: span 1;
-}
-.t5 {
-  grid-column: span 1;
-  grid-row: span 1;
-}
-.t6 {
-  grid-column: span 2;
-  grid-row: span 1;
-}
-.t7 {
-  grid-column: span 1;
-  grid-row: span 1;
-}
-.t8 {
-  grid-column: span 1;
-  grid-row: span 1;
-}
-
-/* 占位图的渐变属于图片素材，不算主题色 */
-.t1 .ph {
-  background-image: linear-gradient(150deg, #2b3a4a 0%, #ea580c 130%);
-}
-.t2 .ph {
-  background-image: linear-gradient(40deg, #1d2b3a, #2563eb 150%);
-}
-.t3 .ph {
-  background-image: linear-gradient(210deg, #3a2b22, #8a4a1e 160%);
-}
-.t4 .ph {
-  background-image: linear-gradient(120deg, #22242a, #4a3a55 150%);
-}
-.t5 .ph {
-  background-image: linear-gradient(20deg, #2a2a24, #6b5a2a 150%);
-}
-.t6 .ph {
-  background-image: linear-gradient(160deg, #20242c, #7a3a2a 160%);
-}
-.t7 .ph {
-  background-image: linear-gradient(80deg, #1c2a26, #2a5a4a 150%);
-}
-.t8 .ph {
-  background-image: linear-gradient(200deg, #241f2a, #3a2a4a 150%);
-}
-
 /* ---------------- 博客列表 ---------------- */
 .post-row {
   transition:
@@ -1337,6 +1230,13 @@ html.globe-focus .sticker {
   transform: scale(1.12) rotate(0deg) !important;
 }
 
+/* 贴纸内容层：撕除动画只动这一层，不干扰外层的位置与旋转 */
+.sticker-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
 .sticker-image,
 .sticker-vector,
 .sticker-vector svg {
@@ -1382,13 +1282,16 @@ html.globe-focus .sticker {
   height: 54px;
 }
 
-/* ---------------- 兔子贴纸 ---------------- */
-.sticker.rabbit-sticker {
+/* ---------------- 贴纸盒里拿出来的贴纸 ---------------- */
+.sticker.managed-sticker {
   width: var(--sticker-size, 82px);
   height: var(--sticker-size, 82px);
+  transform: rotate(var(--sticker-rot, 0deg));
 }
 
-.sticker.rabbit-sticker .sticker-image {
+.sticker.managed-sticker .sticker-image,
+.sticker.managed-sticker .sticker-vector,
+.sticker.music-sticker .sticker-vector {
   animation: sticker-drop 560ms cubic-bezier(0.22, 0.8, 0.24, 1) both;
   animation-delay: var(--sticker-delay, 0ms);
 }
@@ -1402,6 +1305,526 @@ html.globe-focus .sticker {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* ---------------- 贴上：落纸波纹 ---------------- */
+.sticker-burst {
+  position: absolute;
+  inset: -24%;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 48% 52%, rgba(var(--orange-rgb), 0.26), transparent 64%),
+    radial-gradient(circle at 42% 38%, rgba(255, 248, 238, 0.16), transparent 52%);
+  border-radius: 47% 53% 51% 49% / 52% 46% 54% 48%;
+}
+
+.sticker-burst::before,
+.sticker-burst::after {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  border: 3px solid rgba(var(--orange-rgb), 0.88);
+  border-radius: 46% 54% 50% 50% / 52% 47% 53% 48%;
+  box-shadow:
+    0 0 24px rgba(var(--orange-rgb), 0.5),
+    inset 0 0 18px rgba(var(--orange-rgb), 0.2);
+  opacity: 0;
+  scale: 0.24 0.2;
+}
+
+/* 两圈错开角度和扁率，像手指压下去时纸张不均匀的回弹，而不是标准圆环 */
+.sticker-burst::before {
+  rotate: -9deg;
+}
+
+.sticker-burst::after {
+  border-width: 2px;
+  border-color: rgba(238, 137, 74, 0.68);
+  border-radius: 53% 47% 49% 51% / 47% 53% 47% 53%;
+  box-shadow: 0 0 20px rgba(var(--orange-rgb), 0.3);
+  rotate: 12deg;
+}
+
+.sticker.is-bursting .sticker-burst {
+  animation: sticker-burst 880ms 40ms cubic-bezier(0.18, 0.82, 0.3, 1) both;
+}
+
+/* 波纹在贴纸落到纸面时才荡开，不再和下落同时起跑 */
+.sticker.is-bursting .sticker-burst::before {
+  animation: sticker-ripple 900ms 110ms cubic-bezier(0.16, 0.84, 0.32, 1) both;
+}
+
+.sticker.is-bursting .sticker-burst::after {
+  animation: sticker-ripple 980ms 190ms cubic-bezier(0.16, 0.84, 0.32, 1) both;
+}
+
+.sticker.is-bursting .sticker-inner {
+  transform-origin: 47% 53%;
+  animation: sticker-land 800ms cubic-bezier(0.3, 0.74, 0.3, 1) both;
+}
+
+/* 波纹与落纸动画负责入场，素材自己的错峰掉落就不要叠加了 */
+.sticker.is-bursting .sticker-image,
+.sticker.is-bursting .sticker-vector {
+  animation: none;
+}
+
+/* 本次从贴纸盒贴上的贴纸由波纹 + sticker-land 入场。
+   这个标记要一直留着：波纹类撤掉时，素材不能重新触发首屏的错峰掉落，否则会再闪一下。 */
+.sticker.is-spawned .sticker-image,
+.sticker.is-spawned .sticker-vector {
+  animation: none;
+}
+
+@keyframes sticker-burst {
+  0% {
+    opacity: 0.9;
+    scale: 0.94;
+  }
+
+  34% {
+    opacity: 0.42;
+  }
+
+  100% {
+    opacity: 0;
+    scale: 1.14;
+  }
+}
+
+@keyframes sticker-ripple {
+  0% {
+    opacity: 0.92;
+    scale: 0.26 0.21;
+  }
+
+  34% {
+    opacity: 0.5;
+  }
+
+  68% {
+    opacity: 0.2;
+  }
+
+  100% {
+    opacity: 0;
+    scale: 2.55 2.15;
+  }
+}
+
+/* 从上方按下来：先压扁一下，再轻轻回弹，最后落定；比单纯放大更接近手的力道 */
+@keyframes sticker-land {
+  0% {
+    opacity: 0;
+    translate: 0 -9px;
+    scale: 1.1 1.06;
+    rotate: -4deg;
+    animation-timing-function: cubic-bezier(0.34, 0.02, 0.3, 1);
+  }
+
+  22% {
+    opacity: 1;
+    translate: 0 1.5px;
+    scale: 0.95 0.975;
+    rotate: -0.8deg;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+
+  42% {
+    translate: 0 0;
+    scale: 1.035 1.02;
+    rotate: 0.55deg;
+    animation-timing-function: cubic-bezier(0.4, 0.1, 0.6, 0.9);
+  }
+
+  62% {
+    scale: 0.985 0.995;
+    rotate: -0.28deg;
+    animation-timing-function: cubic-bezier(0.4, 0.1, 0.6, 0.9);
+  }
+
+  80% {
+    scale: 1.008 1.004;
+    rotate: 0.12deg;
+    animation-timing-function: ease-out;
+  }
+
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+/* ---------------- 撕除：从左上角向右下角卷起 ---------------- */
+@property --sticker-tear {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+
+/* 卷边带宽：起手窄、拉起来变宽、快脱离时又收窄，像纸被拉过之后回弹 */
+@property --sticker-curl {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 18%;
+}
+
+.sticker.is-tearing {
+  pointer-events: none;
+  animation: sticker-tear 1250ms cubic-bezier(0.34, 0.06, 0.3, 1) forwards;
+  will-change: transform, opacity, filter;
+}
+
+.sticker.is-tearing .sticker-inner {
+  animation: none;
+  -webkit-mask-image: linear-gradient(
+    135deg,
+    transparent 0 calc(var(--sticker-tear) - 2.5%),
+    rgba(0, 0, 0, 0.25) calc(var(--sticker-tear) - 1%),
+    rgba(0, 0, 0, 0.7) calc(var(--sticker-tear)),
+    #000 calc(var(--sticker-tear) + 1.4%)
+  );
+  mask-image: linear-gradient(
+    135deg,
+    transparent 0 calc(var(--sticker-tear) - 2.5%),
+    rgba(0, 0, 0, 0.25) calc(var(--sticker-tear) - 1%),
+    rgba(0, 0, 0, 0.7) calc(var(--sticker-tear)),
+    #000 calc(var(--sticker-tear) + 1.4%)
+  );
+}
+
+/* 卷起的纸背：跟着撕除线移动的一条奶白卷边 */
+.sticker-curl {
+  position: absolute;
+  inset: -1%;
+  pointer-events: none;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.72), transparent 44%),
+    linear-gradient(135deg, #fffaf0 0%, #f7ecd9 46%, #e8d3b4 74%, #d5bc98 100%);
+  filter:
+    drop-shadow(3px 9px 7px rgba(35, 22, 12, 0.4))
+    drop-shadow(0 0 3px rgba(35, 22, 12, 0.2));
+  -webkit-mask-image: linear-gradient(
+    135deg,
+    transparent 0 calc(var(--sticker-tear) - var(--sticker-curl)),
+    rgba(0, 0, 0, 0.5) calc(var(--sticker-tear) - var(--sticker-curl) * 0.62),
+    #000 calc(var(--sticker-tear) - var(--sticker-curl) * 0.18),
+    #000 calc(var(--sticker-tear) - 0.5%),
+    transparent calc(var(--sticker-tear) + 1%)
+  );
+  mask-image: linear-gradient(
+    135deg,
+    transparent 0 calc(var(--sticker-tear) - var(--sticker-curl)),
+    rgba(0, 0, 0, 0.5) calc(var(--sticker-tear) - var(--sticker-curl) * 0.62),
+    #000 calc(var(--sticker-tear) - var(--sticker-curl) * 0.18),
+    #000 calc(var(--sticker-tear) - 0.5%),
+    transparent calc(var(--sticker-tear) + 1%)
+  );
+}
+
+/* 卷边高光与折痕：紧贴撕除线的一条亮边 */
+.sticker-curl::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    transparent 0 calc(var(--sticker-tear) - 4%),
+    rgba(255, 255, 255, 0.98) calc(var(--sticker-tear) - 3.2%),
+    rgba(255, 248, 234, 0.98) calc(var(--sticker-tear) - 1.6%),
+    rgba(70, 41, 20, 0.46) calc(var(--sticker-tear) - 0.4%),
+    transparent calc(var(--sticker-tear) + 0.4%)
+  );
+}
+
+/* 纸背投在剩余贴纸上的阴影；层在 .sticker-inner 里，所以会被同一道遮罩裁掉 */
+.sticker-crease {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    transparent 0 calc(var(--sticker-tear) - 0.5%),
+    rgba(45, 27, 12, 0.42) calc(var(--sticker-tear) + 1.4%),
+    rgba(45, 27, 12, 0.14) calc(var(--sticker-tear) + 7%),
+    transparent calc(var(--sticker-tear) + 14%)
+  );
+}
+
+/* 1250ms 的拟人手感：捏角 → 使劲但没拉动 → 顿一下 → 松脱 → 主撕程 → 最后一角飘走 */
+@keyframes sticker-tear {
+  0% {
+    --sticker-tear: 0%;
+    --sticker-curl: 18%;
+    translate: 0 0;
+    scale: 1;
+    rotate: 0deg;
+    opacity: 1;
+    filter: drop-shadow(0 8px 18px var(--shadow-sticker));
+    animation-timing-function: cubic-bezier(0.36, 0.02, 0.5, 0.98);
+  }
+
+  /* 捏住左上角往上抬，撕口刚裂开一点 */
+  7% {
+    --sticker-tear: 2.5%;
+    --sticker-curl: 13%;
+    translate: -1.2px -2.6px;
+    scale: 1.02;
+    rotate: -1.3deg;
+    filter: drop-shadow(0 13px 22px var(--shadow-sticker));
+    animation-timing-function: cubic-bezier(0.4, 0.04, 0.45, 0.96);
+  }
+
+  /* 第一段慢慢拉：手在使劲，纸还没走 */
+  18% {
+    --sticker-tear: 12%;
+    --sticker-curl: 20%;
+    translate: 0.5px 0;
+    scale: 1.025;
+    rotate: -0.4deg;
+    filter: drop-shadow(0 16px 24px var(--shadow-sticker));
+    animation-timing-function: cubic-bezier(0.5, 0.04, 0.4, 0.96);
+  }
+
+  /* 纤维没断开前的一顿 */
+  27% {
+    --sticker-tear: 17%;
+    --sticker-curl: 22%;
+    translate: 2px 3px;
+    rotate: 0.3deg;
+    animation-timing-function: cubic-bezier(0.55, 0.05, 0.35, 0.95);
+  }
+
+  /* 突然松脱，撕口窜出去一截 */
+  33% {
+    --sticker-tear: 25%;
+    --sticker-curl: 26%;
+    translate: 3.5px 5px;
+    rotate: 0.8deg;
+    animation-timing-function: cubic-bezier(0.24, 0.36, 0.4, 1);
+  }
+
+  /* 主撕程：越拉越快，贴纸被带得向外飘；撕口一直走到动画尾声才完全离开 */
+  55% {
+    --sticker-tear: 50%;
+    --sticker-curl: 30%;
+    translate: 10px 14px;
+    scale: 1.02;
+    rotate: 2.3deg;
+    opacity: 1;
+    filter: drop-shadow(0 22px 30px var(--shadow-sticker));
+    animation-timing-function: cubic-bezier(0.25, 0.3, 0.4, 1);
+  }
+
+  76% {
+    --sticker-tear: 84%;
+    --sticker-curl: 25%;
+    translate: 19px 26px;
+    scale: 0.99;
+    rotate: 4deg;
+    opacity: 0.96;
+    filter: drop-shadow(0 26px 32px var(--shadow-sticker));
+    animation-timing-function: cubic-bezier(0.3, 0.1, 0.5, 0.95);
+  }
+
+  /* 最后一角离开纸面，卷边收窄、整张纸飘走 */
+  90% {
+    --sticker-tear: 97%;
+    --sticker-curl: 16%;
+    translate: 27px 36px;
+    scale: 0.92;
+    rotate: 6.4deg;
+    opacity: 0.62;
+    filter: drop-shadow(0 28px 34px var(--shadow-sticker));
+    animation-timing-function: cubic-bezier(0.35, 0.05, 0.55, 0.95);
+  }
+
+  100% {
+    --sticker-tear: 114%;
+    --sticker-curl: 9%;
+    translate: 34px 45px;
+    scale: 0.86;
+    rotate: 9.5deg;
+    opacity: 0;
+    filter: drop-shadow(0 30px 36px transparent);
+  }
+}
+
+@supports not (mask-image: linear-gradient(#000, transparent)) {
+  .sticker.is-tearing {
+    animation-name: sticker-tear-fallback;
+  }
+
+  @keyframes sticker-tear-fallback {
+    0% {
+      opacity: 1;
+      translate: 0 0;
+      rotate: 0deg;
+    }
+
+    100% {
+      opacity: 0;
+      translate: 34px 42px;
+      rotate: 8deg;
+    }
+  }
+}
+
+/* ---------------- 音乐贴纸：播放器的开关 ---------------- */
+.sticker.music-sticker {
+  left: 2.4%;
+  top: clamp(84px, 9.5vh, 108px);
+  width: var(--sticker-size, 52px);
+  height: var(--sticker-size, 52px);
+  transform: rotate(var(--sticker-rot, -8deg));
+}
+
+.music-sticker:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.music-sticker-dot {
+  position: absolute;
+  right: 4%;
+  bottom: 6%;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--bg);
+  border-radius: 50%;
+  background: var(--ink-3);
+  opacity: 0.55;
+  transition:
+    background 0.3s,
+    box-shadow 0.3s,
+    opacity 0.3s;
+}
+
+.music-sticker.is-playing .music-sticker-dot {
+  background: var(--orange);
+  box-shadow: 0 0 10px rgba(var(--orange-rgb), 0.8);
+  opacity: 1;
+  animation: music-sticker-pulse 1.8s ease-in-out infinite;
+}
+
+.music-sticker.is-playing .sticker-vector {
+  filter: drop-shadow(0 0 10px rgba(var(--orange-rgb), 0.42));
+}
+
+.music-sticker.is-open .sticker-vector {
+  filter: drop-shadow(0 0 12px rgba(var(--orange-rgb), 0.52));
+}
+
+@keyframes music-sticker-pulse {
+  0%,
+  100% {
+    transform: scale(0.8);
+  }
+
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+/* 播放时：音符轻摆、音波一圈圈扩散、星点闪烁 */
+.music-sticker .ms-notes {
+  transform-box: fill-box;
+  transform-origin: 50% 92%;
+}
+
+.music-sticker.is-playing .ms-notes {
+  animation: ms-notes-sway 2.8s ease-in-out infinite;
+}
+
+.music-sticker .ms-wave {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+}
+
+.music-sticker.is-playing .ms-wave-1 {
+  animation: ms-wave 1.7s ease-out infinite;
+}
+
+.music-sticker.is-playing .ms-wave-2 {
+  animation: ms-wave 1.7s 0.26s ease-out infinite;
+}
+
+.music-sticker.is-playing .ms-wave-3 {
+  animation: ms-wave 1.7s 0.52s ease-out infinite;
+}
+
+.music-sticker .ms-spark {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.music-sticker.is-playing .ms-spark-1 {
+  animation: ms-twinkle 2.6s ease-in-out infinite;
+}
+
+.music-sticker.is-playing .ms-spark-2 {
+  animation: ms-twinkle 2.6s 1.3s ease-in-out infinite;
+}
+
+@keyframes ms-notes-sway {
+  0%,
+  100% {
+    transform: rotate(-3deg) translate(0, 0);
+  }
+
+  26% {
+    transform: rotate(2.2deg) translate(1px, -2px);
+  }
+
+  52% {
+    transform: rotate(3.8deg) translate(0, -1px);
+  }
+
+  76% {
+    transform: rotate(-1.6deg) translate(-1px, 0);
+  }
+}
+
+@keyframes ms-wave {
+  0% {
+    opacity: 0;
+    transform: scale(0.62);
+  }
+
+  30% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes ms-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0deg);
+  }
+
+  38% {
+    opacity: 0.95;
+    transform: scale(1.12) rotate(22deg);
+  }
+
+  62% {
+    opacity: 0.7;
+    transform: scale(0.92) rotate(38deg);
   }
 }
 
@@ -2054,6 +2477,468 @@ html.globe-focus .sticker {
   opacity: 0.35;
 }
 
+/* ---------------- 贴纸盒（右键抽屉） ---------------- */
+.sticker-drawer {
+  position: fixed;
+  z-index: 945;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(var(--orange-rgb), 0.08), transparent 55%),
+    var(--tooltip-bg);
+  backdrop-filter: blur(22px) saturate(1.15);
+  -webkit-backdrop-filter: blur(22px) saturate(1.15);
+  box-shadow:
+    0 28px 80px var(--shadow-sheet),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  color: var(--ink);
+  transform-origin: top left;
+}
+
+.sticker-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 16px 10px;
+}
+
+.sticker-drawer-kicker {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.32em;
+  color: var(--ink-3);
+}
+
+.sticker-drawer-title {
+  margin-top: 2px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.sticker-drawer-count {
+  align-self: center;
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sticker-drawer-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    transform 0.25s var(--ease);
+}
+
+.sticker-drawer-close:hover {
+  border-color: var(--line);
+  color: var(--ink);
+  transform: rotate(90deg);
+}
+
+.sticker-drawer-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.sticker-drawer-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 14px 8px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--overlay);
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+
+.sticker-drawer-search:focus-within {
+  border-color: var(--orange);
+  background: var(--overlay-soft);
+}
+
+.sticker-drawer-search svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--ink-3);
+}
+
+.sticker-drawer-search input {
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.sticker-drawer-search input::placeholder {
+  color: var(--ink-3);
+}
+
+.sticker-drawer-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.sticker-drawer-search button {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sticker-drawer-search button:hover {
+  color: var(--orange);
+}
+
+.sticker-drawer-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 10px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.sticker-drawer-group + .sticker-drawer-group {
+  margin-top: 6px;
+}
+
+.sticker-drawer-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 8px 6px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.18em;
+  color: var(--ink-3);
+}
+
+.sticker-drawer-group-head span:last-child {
+  min-width: 17px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--overlay);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.sticker-drawer-body ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sticker-drawer-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 10px 7px 7px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s,
+    opacity 0.2s;
+}
+
+.sticker-drawer-item:hover {
+  border-color: var(--line-soft);
+  background: var(--overlay);
+}
+
+/* 已在屏幕上的贴纸用一道左侧暖色细条标记，比整行铺满色块更轻 */
+.sticker-drawer-item.is-on {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--orange-rgb), 0.09),
+    rgba(var(--orange-rgb), 0.032) 58%,
+    transparent
+  );
+  box-shadow: inset 2px 0 0 rgba(var(--orange-rgb), 0.42);
+}
+
+.sticker-drawer-item.is-on:hover {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--orange-rgb), 0.13),
+    rgba(var(--orange-rgb), 0.05) 58%,
+    transparent
+  );
+}
+
+.sticker-drawer-item.is-tearing {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sticker-drawer-item:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+.sticker-drawer-thumb {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border: 1px solid rgba(31, 28, 23, 0.08);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 50% 28%, #fffdf8 0%, rgba(255, 253, 248, 0) 66%),
+    linear-gradient(158deg, #faf5eb 0%, #f2eadc 58%, #e7dcc9 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 4px 10px rgba(44, 32, 18, 0.12);
+  transition:
+    transform 0.25s var(--ease),
+    box-shadow 0.25s var(--ease),
+    filter 0.2s,
+    opacity 0.2s;
+}
+
+/* 一圈很淡的内框，让缩略图像一张小相纸 */
+.sticker-drawer-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: 1;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.sticker-drawer-item:hover .sticker-drawer-thumb {
+  transform: translateY(-1px) rotate(-2deg) scale(1.025);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 7px 14px rgba(44, 32, 18, 0.16);
+}
+
+.sticker-drawer-thumb.is-off {
+  filter: saturate(0.72);
+  opacity: 0.82;
+}
+
+.sticker-drawer-thumb img,
+.sticker-drawer-svg,
+.sticker-drawer-svg svg {
+  display: block;
+}
+
+/* 固定成 34×34 的内框：图片 contain，矢量图按 viewBox 等比缩放，四周留出纸边 */
+.sticker-drawer-thumb img {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: calc(100% - 10px);
+  height: calc(100% - 10px);
+  object-fit: contain;
+}
+
+.sticker-drawer-svg {
+  position: absolute;
+  inset: 5px;
+  width: auto;
+  height: auto;
+}
+
+.sticker-drawer-svg svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sticker-drawer-meta {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+/* 操作提示浮在行尾，用内边距给文字让位；触屏没有 hover，不占标签的宽度 */
+@media (hover: hover) and (pointer: fine) {
+  .sticker-drawer-meta {
+    padding-right: 56px;
+  }
+}
+
+.sticker-drawer-item.is-tearing .sticker-drawer-meta {
+  padding-right: 56px;
+}
+
+.sticker-drawer-label {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticker-drawer-latin {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sticker-drawer-action {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  flex: none;
+  padding: 2px 0 2px 10px;
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 -50%;
+  transform: translateX(4px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s,
+    color 0.2s;
+}
+
+.sticker-drawer-item:hover .sticker-drawer-action,
+.sticker-drawer-item:focus-visible .sticker-drawer-action,
+.sticker-drawer-item.is-tearing .sticker-drawer-action {
+  opacity: 1;
+  transform: none;
+}
+
+.sticker-drawer-item.is-on:hover .sticker-drawer-action {
+  color: var(--orange);
+}
+
+.sticker-drawer-empty {
+  padding: 30px 18px 40px;
+  color: var(--ink-3);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.sticker-drawer-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.sticker-drawer-foot button {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    background 0.2s;
+}
+
+.sticker-drawer-foot button:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.sticker-drawer-foot button.is-ghost {
+  border-color: transparent;
+  color: var(--ink-3);
+}
+
+.sticker-drawer-foot button.is-ghost:hover {
+  color: var(--ink);
+  background: var(--overlay);
+}
+
+.sticker-drawer-tip {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+.sticker-drawer-enter-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.3s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.sticker-drawer-leave-active {
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.sticker-drawer-enter-from,
+.sticker-drawer-leave-to {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.975);
+}
+
 /* ---------------- 响应式 ---------------- */
 @media (max-width: 900px) {
   /* 给右侧翻页导轨留出可点击的空隙 */
@@ -2099,11 +2984,6 @@ html.globe-focus .sticker {
     width: 62px;
     height: 62px;
   }
-
-  .sticker.rabbit-sticker {
-    width: calc(var(--sticker-size, 82px) * 0.8);
-    height: calc(var(--sticker-size, 82px) * 0.8);
-  }
 }
 
 @media (max-width: 640px) {
@@ -2130,20 +3010,35 @@ html.globe-focus .sticker {
     height: 48px;
   }
 
+  /* 音符贴纸挪到右上留白，避开标题与导语 */
+  .sticker.music-sticker {
+    right: 2.5%;
+    left: auto;
+    top: 84px;
+  }
+
+  /* 照片墙页面要能搜索、点开大图：小屏上贴纸只做装饰，不拦截点击 */
+  .stickers.is-photos-page .sticker.managed-sticker,
+  .stickers.is-photos-page .sticker.decor-sticker {
+    pointer-events: none;
+  }
+
   /* 小屏留兔子 + 爱心 / 音符 / 花，隐藏火花与星星 */
   .sticker.is-spark,
   .sticker.is-star {
     display: none;
   }
 
-  /* 兔子缩进右侧留白，避开翻页导轨；第三只在小屏收起来 */
-  .sticker.rabbit-sticker {
-    right: 46px;
-    width: 46px;
-    height: 46px;
+  /* 贴纸盒里拿出来的贴纸统一缩到右侧留白里，避开翻页导轨 */
+  .sticker.managed-sticker.is-edge-right {
+    margin-left: -40px;
   }
 
-  .rabbit-slot-3 {
+  .sticker-drawer-foot {
+    flex-wrap: wrap;
+  }
+
+  .sticker-drawer-tip {
     display: none;
   }
 
@@ -2185,9 +3080,34 @@ html.globe-focus .sticker {
     animation: none;
   }
 
-  .sticker.rabbit-sticker .sticker-image,
+  .sticker.managed-sticker .sticker-image,
+  .sticker.managed-sticker .sticker-vector,
+  .sticker.music-sticker .sticker-vector,
   .sticker-preview-art img {
     animation: none;
+  }
+
+  .sticker.is-bursting .sticker-inner,
+  .sticker.is-bursting .sticker-burst,
+  .sticker.is-bursting .sticker-burst::before,
+  .sticker.is-bursting .sticker-burst::after,
+  .sticker.is-tearing {
+    animation: none;
+  }
+
+  .music-sticker.is-playing .ms-notes,
+  .music-sticker.is-playing .ms-wave,
+  .music-sticker.is-playing .ms-spark,
+  .music-sticker.is-playing .music-sticker-dot {
+    animation: none;
+  }
+
+  .music-sticker.is-playing .ms-wave {
+    opacity: 0.45;
+  }
+
+  .music-sticker.is-playing .ms-spark {
+    opacity: 0.8;
   }
 
   .sticker-preview-aura {

@@ -223,7 +223,7 @@ function onTouchStart(event: TouchEvent): void {
   // 贴纸、预览、地球、按钮、链接上的手势保留给它们自己
   if (
     target.closest(
-      '.sticker, .sticker-toggle, .sticker-preview-card, .sticker-preview-scrim, .deck-rail, .hero-globe, a, button',
+      '.sticker, .sticker-toggle, .sticker-preview-card, .sticker-preview-scrim, .sticker-drawer, .music-player, .photo-lightbox, .deck-rail, .hero-globe, a, button',
     )
   )
     return

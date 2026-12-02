@@ -1,0 +1,139 @@
+<svg viewBox="0 0 120 140" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="roseBase2" x1="24" y1="20" x2="96" y2="94" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FBE7EA"/>
+      <stop offset=".52" stop-color="#F2BFC9"/>
+      <stop offset="1" stop-color="#DF94A7"/>
+    </linearGradient>
+    <linearGradient id="roseLip2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FEF5F6"/>
+      <stop offset=".55" stop-color="#F9D8DF"/>
+      <stop offset="1" stop-color="#EEA9B8"/>
+    </linearGradient>
+    <radialGradient id="roseThroat2" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#D97F94" stop-opacity=".42"/>
+      <stop offset=".7" stop-color="#D97F94" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#D97F94" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="roseStem2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8DB07B"/>
+      <stop offset="1" stop-color="#6B9260"/>
+    </linearGradient>
+    <linearGradient id="roseLeaf2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A9C697"/>
+      <stop offset="1" stop-color="#6F9863"/>
+    </linearGradient>
+    <clipPath id="roseBloomClip2">
+      <path
+        d="M60 18c14-8 34-2 39 14 13 7 12 27-1 35-1 15-17 26-31 24-13 7-31 1-36-13-15-4-19-23-9-35-2-15 13-29 28-26 3-1 7-1 10 1Z"
+      />
+    </clipPath>
+  </defs>
+
+  <g stroke-linejoin="round">
+    <!-- 花茎与叶片 -->
+    <path
+      d="M60 92c0 16 1 28 3 40"
+      fill="none"
+      stroke="#FFF9F0"
+      stroke-width="12"
+      stroke-linecap="round"
+    />
+    <path
+      d="M60 92c0 16 1 28 3 40"
+      fill="none"
+      stroke="url(#roseStem2)"
+      stroke-width="5.5"
+      stroke-linecap="round"
+    />
+
+    <path
+      d="M60 111c-9-8-21-9-30-3 4 11 19 15 30 3Z"
+      fill="url(#roseLeaf2)"
+      stroke="#FFF9F0"
+      stroke-width="5"
+    />
+    <path
+      d="M62 119c8-8 19-9 27-4-4 10-17 14-27 4Z"
+      fill="url(#roseLeaf2)"
+      stroke="#FFF9F0"
+      stroke-width="5"
+    />
+    <path
+      d="M56 110c-7-3-14-3-21-1M66 119c5-2 10-3 15-2"
+      fill="none"
+      stroke="#DCEBD0"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      opacity=".8"
+    />
+
+    <!-- 圆形花托 -->
+    <path
+      d="M60 18c14-8 34-2 39 14 13 7 12 27-1 35-1 15-17 26-31 24-13 7-31 1-36-13-15-4-19-23-9-35-2-15 13-29 28-26 3-1 7-1 10 1Z"
+      fill="url(#roseBase2)"
+    />
+
+    <g clip-path="url(#roseBloomClip2)">
+      <ellipse cx="60" cy="56" rx="42" ry="40" fill="url(#roseThroat2)" />
+
+      <!-- 螺旋花心：奶白裁切边 + 深粉描线 -->
+      <path
+        d="M60 51.4C60.4 51.3 61.4 50.9 62.2 51C62.9 51.1 63.9 51.4 64.6 52C65.4 52.6 66.2 53.5 66.6 54.5C66.9 55.5 67.2 56.9 66.9 58.1C66.7 59.3 66.1 60.7 65.1 61.8C64.2 62.8 62.9 63.7 61.4 64.3C60 64.8 58.1 65.1 56.5 64.8C54.8 64.5 52.8 63.8 51.4 62.7C49.9 61.5 48.5 59.7 47.8 57.8C47.1 56 46.9 53.6 47.2 51.4C47.5 49.3 48.4 47 49.8 45.1C51.2 43.3 53.2 41.4 55.4 40.3C57.6 39.3 60.6 38.6 63.2 38.8C65.8 39 68.8 40.1 71.1 41.6C73.4 43.2 75.5 45.7 76.8 48.3C78.1 50.9 79 54.2 79 57.3C78.9 60.4 78.2 64 76.6 66.8C75 69.6 72.4 72.6 69.4 74.3C66.5 76 62.6 77.1 59 77.2C55.5 77.2 51.5 76.3 48.2 74.6C44.9 73 41.5 70.3 39.2 67.2C37 64.1 35.1 59.8 34.6 55.8C34.1 51.8 34.8 47 36.5 43.2C38.1 39.3 41.2 35.5 44.6 32.9C48.1 30.2 52.6 28.2 57 27.4C61.4 26.6 66.6 26.7 71.1 28.1C75.5 29.5 80.3 32.3 83.6 35.8C86.8 39.4 89.5 44.5 90.6 49.3C91.7 54.1 90.2 62.2 90.1 64.8"
+        fill="none"
+        stroke="#FFF9F0"
+        stroke-width="6.5"
+        stroke-linecap="round"
+      />
+      <path
+        d="M60 51.4C60.4 51.3 61.4 50.9 62.2 51C62.9 51.1 63.9 51.4 64.6 52C65.4 52.6 66.2 53.5 66.6 54.5C66.9 55.5 67.2 56.9 66.9 58.1C66.7 59.3 66.1 60.7 65.1 61.8C64.2 62.8 62.9 63.7 61.4 64.3C60 64.8 58.1 65.1 56.5 64.8C54.8 64.5 52.8 63.8 51.4 62.7C49.9 61.5 48.5 59.7 47.8 57.8C47.1 56 46.9 53.6 47.2 51.4C47.5 49.3 48.4 47 49.8 45.1C51.2 43.3 53.2 41.4 55.4 40.3C57.6 39.3 60.6 38.6 63.2 38.8C65.8 39 68.8 40.1 71.1 41.6C73.4 43.2 75.5 45.7 76.8 48.3C78.1 50.9 79 54.2 79 57.3C78.9 60.4 78.2 64 76.6 66.8C75 69.6 72.4 72.6 69.4 74.3C66.5 76 62.6 77.1 59 77.2C55.5 77.2 51.5 76.3 48.2 74.6C44.9 73 41.5 70.3 39.2 67.2C37 64.1 35.1 59.8 34.6 55.8C34.1 51.8 34.8 47 36.5 43.2C38.1 39.3 41.2 35.5 44.6 32.9C48.1 30.2 52.6 28.2 57 27.4C61.4 26.6 66.6 26.7 71.1 28.1C75.5 29.5 80.3 32.3 83.6 35.8C86.8 39.4 89.5 44.5 90.6 49.3C91.7 54.1 90.2 62.2 90.1 64.8"
+        fill="none"
+        stroke="#D77E93"
+        stroke-width="2.9"
+        stroke-linecap="round"
+      />
+
+      <!-- 外圈五片翻瓣，奶白内缘露出展开的花瓣 -->
+      <g fill="url(#roseLip2)" stroke="#FFF9F0" stroke-width="4">
+        <path d="M28 46C31 30 43 19 58 17c14-2 26 4 32 14-10-6-22-7-33-3-12 4-22 11-29 18Z" />
+        <path
+          d="M28 46C31 30 43 19 58 17c14-2 26 4 32 14-10-6-22-7-33-3-12 4-22 11-29 18Z"
+          transform="rotate(72 60 55)"
+        />
+        <path
+          d="M28 46C31 30 43 19 58 17c14-2 26 4 32 14-10-6-22-7-33-3-12 4-22 11-29 18Z"
+          transform="rotate(144 60 55)"
+        />
+        <path
+          d="M28 46C31 30 43 19 58 17c14-2 26 4 32 14-10-6-22-7-33-3-12 4-22 11-29 18Z"
+          transform="rotate(216 60 55)"
+        />
+        <path
+          d="M28 46C31 30 43 19 58 17c14-2 26 4 32 14-10-6-22-7-33-3-12 4-22 11-29 18Z"
+          transform="rotate(288 60 55)"
+        />
+      </g>
+
+      <!-- 花心高光 -->
+      <path
+        d="M48 42c3-5 7-8 12-10M74 68c-3 5-7 8-12 10"
+        fill="none"
+        stroke="#FFF7F3"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        opacity=".6"
+      />
+    </g>
+
+    <!-- 裁切边 -->
+    <path
+      d="M60 18c14-8 34-2 39 14 13 7 12 27-1 35-1 15-17 26-31 24-13 7-31 1-36-13-15-4-19-23-9-35-2-15 13-29 28-26 3-1 7-1 10 1Z"
+      fill="none"
+      stroke="#FFF9F0"
+      stroke-width="5.5"
+      stroke-linejoin="round"
+    />
+
+    <circle cx="60" cy="51" r="1.8" fill="#FFF9F0" opacity=".9" />
+  </g>
+</svg>
