@@ -1,0 +1,1 @@
+import{o as e,t}from"./App-h3iYKQet.js";var n=document.querySelector(`#app`),r=n?.dataset.slug??``;e(t,{page:`post`,slug:r}).mount(n??`#app`);

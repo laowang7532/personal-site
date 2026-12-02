@@ -1,0 +1,1 @@
+import{o as e,t}from"./App-h3iYKQet.js";e(t,{page:`home`}).mount(`#app`);
